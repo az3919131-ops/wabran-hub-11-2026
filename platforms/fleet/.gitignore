@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.local
+.netlify/
+*.tsbuildinfo
+test-results/
+screenshots/
