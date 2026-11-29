@@ -58,17 +58,20 @@
   const HS_EDC = { woNumber: "أمر العمل", workType: "نوع العمل", category: "التصنيف", contractor: "المقاول", receiver: "المستلم", mobile: "الجوال", location: "الموقع", voltage: "الجهد", consultant: "الاستشاري", notificationNo: "رقم الإشعار", status: "الحالة", progress: "نسبة الإنجاز", notes: "ملاحظات", delayReason: "سبب التأخير" };
   const HS_LIC = { id: "رقم الرخصة", wo: "أمر العمل", loc: "الموقع", eng: "المهندس", end: "تاريخ الانتهاء", st: "الموقف في الملف", clsName: "التصنيف", why: "سبب التأخر", act: "الإجراء المطلوب" };
   function homeSearch(raw) {
-    const q = String(raw || "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s+/g, "").trim();
-    if (q.length < 3) return `<p class="hint">اكتب 3 أرقام على الأقل.</p>`;
-    const hit = (v) => v != null && v !== "" && typeof v !== "object" && String(v).replace(/\s+/g, "").includes(q);
-    const exact = (v) => v != null && String(v).replace(/\s+/g, "") === q;
+    // تطبيع: أرقام عربية→لاتينية، وتوحيد الهمزات والتاء المربوطة والياء، وحذف التشكيل والمسافات
+    const nz = (t) => String(t ?? "").replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\s+/g, "").toLowerCase();
+    const q = nz(raw), isNum = /^\d+$/.test(q);
+    if (q.length < (isNum ? 3 : 2)) return `<p class="hint">${isNum ? "اكتب 3 أرقام على الأقل." : "اكتب حرفين على الأقل من اسم المشروع أو الموقع."}</p>`;
+    const hit = (v) => v != null && v !== "" && typeof v !== "object" && nz(v).includes(q);
+    const exact = (v) => v != null && v !== "" && typeof v !== "object" && (isNum ? nz(v) === q : nz(v).includes(q));
     const fmtV = (k, v, type) => (v == null || v === "" ? null : type === "date" ? U.dmy(v) : type === "num" || typeof v === "number" ? (k === "pct" ? v + "%" : U.fmt(Math.round(Number(v) * 100) / 100)) : String(v));
     const groups = [];
     const add = (pid, title, items) => { if (items.length) groups.push({ pid, title, items }); };
     // المنصات المرتبطة بجداولها
     ["bigprojects", "projects", "assign", "invoices"].forEach((id) => {
       const ds = S.ds[id], sc = window.DS && DS.SCHEMAS[id]; if (!ds || !ds.rows || !sc) return;
-      const items = ds.rows.filter((r) => Object.keys(sc.cols).some((k) => hit(r[k])) || hit(r.extract) || hit(r.no) || hit(r.statement)).map((r) => {
+      const ID = ["wo", "no", "statement", "extract", "extractNo"], keys = isNum ? ID : Object.entries(sc.cols).filter(([, c]) => !c.type).map(([k]) => k).concat(["name", "location", "site"]);
+      const items = ds.rows.filter((r) => keys.some((k) => hit(r[k]))).map((r) => {
         const cls = (() => { try { const k = sc.classify(String(r[sc.cols.status ? "status" : "type"] || ""), r); return sc.classes[k] ? sc.classes[k].label : ""; } catch (e) { return ""; } })();
         const f = Object.entries(sc.cols).map(([k, c]) => [c.label, fmtV(k, r[k], c.type), exact(r[k])]).filter((x) => x[1] != null);
         return { head: r.wo || r.no || "", sub: r.name || r.type || "", status: cls || r.status || r.payStatus || "", fields: f };
@@ -77,17 +80,22 @@
     });
     // خطة التحصيل في المشاريع الكبيرة
     const C = S.ds.bigprojects && S.ds.bigprojects.collections;
-    if (C && C.rows) add("bigprojects", "خطة التحصيل (المشاريع الكبيرة)", C.rows.filter((r) => hit(r.wo)).map((r) => ({ head: r.wo, sub: r.name, status: Object.keys(r.stages || {}).map((c) => (C.stages.find((x) => x.col === c) || {}).label).filter(Boolean).join(" · "),
+    if (C && C.rows) add("bigprojects", "خطة التحصيل (المشاريع الكبيرة)", C.rows.filter((r) => hit(r.wo) || (!isNum && hit(r.name))).map((r) => ({ head: r.wo, sub: r.name, status: Object.keys(r.stages || {}).map((c) => (C.stages.find((x) => x.col === c) || {}).label).filter(Boolean).join(" · "),
       fields: [["المراحل", Object.entries(r.stages || {}).map(([c, v]) => `${(C.stages.find((x) => x.col === c) || {}).label}: ${U.fmt(Math.round(v))} ر.س`).join(" — "), false], ["موقف وملاحظات", r.note, false], ["موقف GIS", r.gis, false]].filter((x) => x[1]) })));
     // الرخص
-    try { add("licenses", "موقف الرخص", HUB.licRows().filter((r) => hit(r.wo) || hit(r.id)).map((r) => ({ head: r.id, sub: r.loc, status: r.closed ? "مغلقة" : r.over > 0 ? `متجاوزة ${r.over} يوم` : "سارية", fields: Object.entries(HS_LIC).map(([k, l]) => [l, k === "end" ? U.dmy(r[k]) : r[k], exact(r[k])]).filter((x) => x[1]) }))); } catch (e) {}
+    try { add("licenses", "موقف الرخص", HUB.licRows().filter((r) => hit(r.wo) || hit(r.id) || (!isNum && hit(r.loc))).map((r) => ({ head: r.id, sub: r.loc, status: r.closed ? "مغلقة" : r.over > 0 ? `متجاوزة ${r.over} يوم` : "سارية", fields: Object.entries(HS_LIC).map(([k, l]) => [l, k === "end" ? U.dmy(r[k]) : r[k], exact(r[k])]).filter((x) => x[1]) }))); } catch (e) {}
+    // جدول الأعمال اليومي والشهري: ملخص لكل موقع مطابق
+    if (!isNum && S.ds.schedule && S.ds.schedule.rows) {
+      const m = new Map(); S.ds.schedule.rows.filter((r) => hit(r.site)).forEach((r) => { const g = m.get(r.site) || { days: 0, value: 0, items: 0, first: r.date, last: r.date }; g.days++; g.value += Number(r.value) || 0; g.items += Number(r.items) || 0; if (r.date < g.first) g.first = r.date; if (r.date > g.last) g.last = r.date; m.set(r.site, g); });
+      add("schedule", "جدول الأعمال اليومي والشهري", [...m].sort((a, b) => b[1].value - a[1].value).map(([site, g]) => ({ head: site, sub: `${g.days} يوم عمل`, status: `آخر عمل ${U.dmy(g.last)}`, fields: [["الموقع", site, true], ["أيام العمل", U.fmt(g.days), false], ["عدد البنود", U.fmt(g.items), false], ["قيمة المنفذ (ريال)", U.fmt(Math.round(g.value)), false], ["من", U.dmy(g.first), false], ["إلى", U.dmy(g.last), false]] })));
+    }
     // جدول الأعمال اليومية (الكهرباء) من لوحة التوزيع
     const days = (S.dispatch && S.dispatch.edc) || [], ed = [];
-    days.forEach((d) => (d.rows || []).forEach((r) => { if (hit(r.woNumber) || hit(r.notificationNo)) ed.push({ head: r.woNumber, sub: `جدول ${U.dmy(d.date)} · ${r.location || ""}`, status: r.status || "", fields: Object.entries(HS_EDC).map(([k, l]) => [l, r[k] == null || r[k] === "" ? null : k === "progress" ? r[k] + "%" : String(r[k]), exact(r[k])]).filter((x) => x[1]) }); }));
+    days.forEach((d) => (d.rows || []).forEach((r) => { if (hit(r.woNumber) || hit(r.notificationNo) || (!isNum && (hit(r.location) || hit(r.workType)))) ed.push({ head: r.woNumber, sub: `جدول ${U.dmy(d.date)} · ${r.location || ""}`, status: r.status || "", fields: Object.entries(HS_EDC).map(([k, l]) => [l, r[k] == null || r[k] === "" ? null : k === "progress" ? r[k] + "%" : String(r[k]), exact(r[k])]).filter((x) => x[1]) }); }));
     add("dispatch", "جدول الأعمال اليومية (الكهرباء)", ed);
-    if (!groups.length) return `<div class="empty"><h3>لا نتائج للرقم ${esc(q)}</h3><p>بحثت في: المشاريع الكبيرة وخطة التحصيل، مستهدف الإنشاءات، إسناد أوامر العمل، الفواتير الضريبية، الرخص، وجدول الأعمال اليومية. تأكد من الرقم أو حدّث بيانات المنصة المعنية.</p></div>`;
+    if (!groups.length) return `<div class="empty"><h3>لا نتائج لـ «${esc(String(raw).trim())}»</h3><p>بحثت في: المشاريع الكبيرة وخطة التحصيل، مستهدف الإنشاءات، إسناد أوامر العمل، الفواتير الضريبية، الرخص، جدول الأعمال اليومي والشهري، وجدول الأعمال اليومية (الكهرباء). تأكد من الرقم أو حدّث بيانات المنصة المعنية.</p></div>`;
     const n = groups.reduce((t, g) => t + g.items.length, 0);
-    return `<p class="hs-sum">${n} نتيجة في ${groups.length} ${groups.length > 2 ? "منصات" : "منصة"} للرقم <b class="num">${esc(q)}</b></p>` + groups.map((g) => `<section class="hs-g"><div class="hs-gh"><h3>${esc(g.title)}</h3><span class="count num">${g.items.length}</span><a class="btn sm" href="${link(g.pid)}">فتح المنصة</a></div>
+    return `<p class="hs-sum">${n} نتيجة في ${groups.length} ${groups.length > 2 ? "منصات" : "منصة"} لـ «<b>${esc(String(raw).trim())}</b>»</p>` + groups.map((g) => `<section class="hs-g"><div class="hs-gh"><h3>${esc(g.title)}</h3><span class="count num">${g.items.length}</span><a class="btn sm" href="${link(g.pid)}">فتح المنصة</a></div>
       ${g.items.slice(0, 20).map((it) => `<details class="hs-it"${g.items.length <= 3 ? " open" : ""}><summary><b class="num">${esc(it.head)}</b><span>${esc(it.sub)}</span>${it.status ? `<em>${esc(it.status)}</em>` : ""}</summary>
         <dl>${it.fields.map(([l, v, ex]) => `<div${ex ? ' class="ex"' : ""}><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></details>`).join("")}
       ${g.items.length > 20 ? `<p class="hint">و${g.items.length - 20} نتيجة أخرى — افتح المنصة للتفاصيل.</p>` : ""}</section>`).join("");
@@ -128,8 +136,8 @@
     view.innerHTML = `
       <section class="nj-hero">${window.NJ ? NJ.scene("home") : ""}<div class="nj-hero-text"><p class="nj-greet">${greet}، ${esc((HUB.user && HUB.user.name) || "")}</p><h1>مشاريع قطاع الطاقة في نجران</h1><p class="nj-sub">${U.longDate()} · ${E.covered} من ${E.total} منصات لها بيانات اليوم</p></div></section>
       <section class="section panel hs">
-        <form class="hs-form" id="hsForm" role="search"><label for="hsQ"><b>البحث عن أمر عمل أو مستخلص</b><span>اكتب رقم أمر العمل أو المستخلص أو الفاتورة لتظهر حالاته في كل المنصات.</span></label>
-          <div class="hs-row"><input id="hsQ" type="search" inputmode="numeric" autocomplete="off" placeholder="مثال: 244056122" value="${esc(ui.hq || "")}"><button class="btn pri" type="submit">بحث</button></div></form>
+        <form class="hs-form" id="hsForm" role="search"><label for="hsQ"><b>البحث عن أمر عمل أو مشروع أو موقع</b><span>اكتب رقم أمر العمل أو المستخلص أو الفاتورة، أو اسم المشروع أو الموقع، لتظهر حالاته في كل المنصات.</span></label>
+          <div class="hs-row"><input id="hsQ" type="search" autocomplete="off" placeholder="مثال: 244056122 أو الشرفة الجنوبية" value="${esc(ui.hq || "")}"><button class="btn pri" type="submit">بحث</button></div></form>
         <div id="hsRes" aria-live="polite">${ui.hq ? homeSearch(ui.hq) : ""}</div>
       </section>
       <section class="perbar panel">
