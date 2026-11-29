@@ -563,9 +563,9 @@ export function buildPlan(a: PlanArgs): ImportPlan {
       if (!latestForEquipment || date >= latestForEquipment) {
         const guard = a.evalTransition?.(equipmentId, st) ?? { allowed: true, requiresApproval: false, reasons: [] };
         if (existing.operational_status !== st) {
-          if (guard.allowed && !guard.requiresApproval) {
+          if (guard.allowed && !guard.requiresApproval && guard.reasons.length === 0) {
             push('equipment', { ...existing, operational_status: st, operational_status_at: nowIso, last_activity_at: nowIso, update_source: 'excel' } as unknown as PlanWrite['row']);
-          } else if (guard.requiresApproval && guard.allowed) {
+          } else if (guard.allowed) {
             const ap: PendingApproval = { id: uid(), type: 'status_change', equipment_id: equipmentId, payload: { to: st, reasons: guard.reasons, date }, status: 'requires_supervisor_review', source: 'excel', requested_by: a.userLabel ?? null };
             push('pending_approvals', ap as unknown as PlanWrite['row']);
             issues.push({ level: 'warning', code: 'needs_approval', message: `Status "${st}" needs supervisor approval: ${guard.reasons.join('; ')}` });
