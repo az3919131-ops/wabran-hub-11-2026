@@ -92,7 +92,11 @@
         <dl>${it.fields.map(([l, v, ex]) => `<div${ex ? ' class="ex"' : ""}><dt>${esc(l)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></details>`).join("")}
       ${g.items.length > 20 ? `<p class="hint">و${g.items.length - 20} نتيجة أخرى — افتح المنصة للتفاصيل.</p>` : ""}</section>`).join("");
   }
-  document.addEventListener("submit", (e) => { if (e.target.id === "hsForm") { e.preventDefault(); ui.hq = (document.getElementById("hsQ") || {}).value || ""; const r = document.getElementById("hsRes"); if (r) r.innerHTML = homeSearch(ui.hq); } });
+  // النتائج تظهر أثناء الكتابة (بعد توقف قصير)، وزر «بحث» وEnter يعملان فوراً
+  let hsT = null;
+  const hsRun = () => { ui.hq = (document.getElementById("hsQ") || {}).value || ""; const r = document.getElementById("hsRes"); if (r) r.innerHTML = ui.hq.trim() ? homeSearch(ui.hq) : ""; };
+  document.addEventListener("submit", (e) => { if (e.target.id === "hsForm") { e.preventDefault(); clearTimeout(hsT); hsRun(); } });
+  document.addEventListener("input", (e) => { if (e.target.id === "hsQ") { clearTimeout(hsT); hsT = setTimeout(hsRun, 250); } });
 
   function homeInner(E, P) {
     const rank = { bad: 0, warn: 1 };
