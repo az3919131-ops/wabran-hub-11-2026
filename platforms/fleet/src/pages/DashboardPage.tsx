@@ -141,8 +141,8 @@ export default function DashboardPage() {
                 <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="tuv" name={tr('انتهاء TUV', 'TUV expiry')} fill="#245B78" radius={[4, 4, 0, 0]} cursor="pointer" onClick={(d: unknown) => { const m = (d as { payload?: { month?: string } }).payload?.month; if (m) { const [y, mo] = m.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); only({ expiryFrom: `${m}-01`, expiryTo: `${m}-${String(last).padStart(2, '0')}` }); } }} />
-                <Bar dataKey="insp" name={tr('فحص دوري مستحق', 'Periodic inspection due')} fill="#159A92" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="tuv" name={tr('انتهاء TUV', 'TUV expiry')} fill="#245B78" maxBarSize={40} radius={[4, 4, 0, 0]} cursor="pointer" onClick={(d: unknown) => { const m = (d as { payload?: { month?: string } }).payload?.month; if (m) { const [y, mo] = m.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); only({ expiryFrom: `${m}-01`, expiryTo: `${m}-${String(last).padStart(2, '0')}` }); } }} />
+                <Bar dataKey="insp" name={tr('فحص دوري مستحق', 'Periodic inspection due')} fill="#159A92" maxBarSize={40} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -248,7 +248,7 @@ function BarSlices({ data, onSelect, selected }: { data: Slice[]; onSelect: (k: 
           <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10 }} />
           <YAxis type="category" dataKey="name" width={112} tick={{ fontSize: 10 }} />
           <Tooltip />
-          <Bar dataKey="value" radius={[0, 4, 4, 0]} cursor="pointer" onClick={(d: unknown) => onSelect(keyOf(d))} label={{ position: 'right', fontSize: 11 }}>
+          <Bar dataKey="value" maxBarSize={34} radius={[0, 4, 4, 0]} cursor="pointer" onClick={(d: unknown) => onSelect(keyOf(d))} label={{ position: 'right', fontSize: 11 }}>
             {data.map((s) => <Cell key={s.key} fill={s.color} stroke={selected.includes(s.key) ? '#142B45' : 'none'} strokeWidth={2} />)}
           </Bar>
         </BarChart>

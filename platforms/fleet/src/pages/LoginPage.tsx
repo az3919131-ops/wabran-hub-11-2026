@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<Role>('logistics_manager');
+  const [role, setRole] = useState<Role>('admin');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

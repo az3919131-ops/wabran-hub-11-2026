@@ -26,7 +26,7 @@ export default function ReportsPage() {
     <div>
       <PageTitle title={tr('مركز التقارير', 'Report Center')} subtitle={tr('18 تقريراً — تحترم الفلاتر المختارة — تصدير Excel / PDF / CSV / طباعة', '18 reports — respect the selected filters — export Excel / PDF / CSV / print')} />
       <FilterBar compact />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <Card className="no-print h-fit">
           <CardHeader title={tr('التقارير', 'Reports')} />
           <ul className="max-h-[70vh] overflow-y-auto p-1">
@@ -39,7 +39,7 @@ export default function ReportsPage() {
             ))}
           </ul>
         </Card>
-        <Card>
+        <Card className="min-w-0">
           <CardHeader title={title} subtitle={`${result.rows.length} ${tr('صف', 'rows')}${note ? ` — ${note}` : ''}`} actions={
             <>
               <Checkbox checked={apply} onChange={setApply} label={tr('تطبيق الفلاتر الحالية', 'Apply current filters')} />

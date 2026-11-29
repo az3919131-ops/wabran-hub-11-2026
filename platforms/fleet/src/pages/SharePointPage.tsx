@@ -75,8 +75,8 @@ export default function SharePointPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader title={tr('قوائم SharePoint (10)', 'SharePoint lists (10)')} />
-          <table className="tbl"><thead><tr><th>{tr('القائمة', 'List')}</th><th>{tr('الجدول المقابل', 'Table')}</th><th>{tr('الحالة', 'State')}</th></tr></thead>
-            <tbody>{SP_LISTS.map((l) => <tr key={l.list}><td className="font-bold">{l.list}<div className="text-[10px] text-slate-400">{l.ar}</div></td><td className="ltr text-xs">{l.table}</td><td><Badge tone={st?.lists_ready?.[l.list] ? 'green' : 'gray'}>{st?.lists_ready?.[l.list] ? tr('جاهزة', 'ready') : tr('لم تُنشأ/تُفحص', 'not created/checked')}</Badge></td></tr>)}</tbody></table>
+          <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>{tr('القائمة', 'List')}</th><th>{tr('الجدول المقابل', 'Table')}</th><th>{tr('الحالة', 'State')}</th></tr></thead>
+            <tbody>{SP_LISTS.map((l) => <tr key={l.list}><td className="font-bold">{l.list}<div className="text-[10px] text-slate-400">{l.ar}</div></td><td className="ltr text-xs">{l.table}</td><td><Badge tone={st?.lists_ready?.[l.list] ? 'green' : 'gray'}>{st?.lists_ready?.[l.list] ? tr('جاهزة', 'ready') : tr('لم تُنشأ/تُفحص', 'not created/checked')}</Badge></td></tr>)}</tbody></table></div>
         </Card>
         <Card>
           <CardHeader title={tr('مكتبات المستندات (7)', 'Document libraries (7)')} />
