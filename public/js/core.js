@@ -173,6 +173,7 @@
       return out;
     }
 
+    if (p.id === "minutes") { out.issue = "محاضر الاستلام: ابحث برقم أمر العمل أو المشروع لعرض صور المحضر ومرفقاته."; return out; }
     if (p.id === "licenses") {
       const rows = licRows();
       const open = rows.filter((r) => !r.closed);
@@ -258,7 +259,7 @@
     return withPeriod(period, evaluateNow);
   }
   function evaluateNow() {
-    const items = REGISTRY.map(evaluate);
+    const items = REGISTRY.filter((p) => !p.noLedger).map(evaluate);
     const scored = items.filter((i) => i.score != null);
     const overall = scored.length ? Math.round(scored.reduce((a, b) => a + b.score, 0) / scored.length) : null;
     const rank = { bad: 0, warn: 1, none: 2, ok: 3 };

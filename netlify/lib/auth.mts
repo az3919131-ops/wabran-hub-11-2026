@@ -8,7 +8,7 @@ import crypto from "node:crypto";
   - الدور يحدد الصلاحيات الافتراضية، ويمكن لمدير النظام تعديل منصات وصلاحيات كل مستخدم على حدة.
 */
 
-export const PLATFORMS = ["bigprojects", "projects", "schedule", "invoices", "assign", "dispatch", "licenses", "safety"];
+export const PLATFORMS = ["bigprojects", "projects", "schedule", "invoices", "assign", "dispatch", "licenses", "safety", "minutes"];
 // مستويات الوصول لكل منصة (كلوحة صلاحيات التزام): بلا وصول < عرض < عرض وتصدير < تعديل
 export const LEVELS = ["none", "view", "export", "edit"];
 export const CAPS = ["assistant", "sync", "users"];
@@ -18,8 +18,8 @@ const pick = (m: Record<string, string>) => ({ ...all("none"), ...m });
 export const ROLES: Record<string, { label: string; access: Record<string, string>; caps: string[] }> = {
   admin: { label: "مدير النظام", access: all("edit"), caps: CAPS },
   pm: { label: "مدير مشروع", access: all("edit"), caps: ["assistant", "sync"] },
-  site_eng: { label: "مهندس موقع — التخطيط والرخص والسلامة", access: pick({ dispatch: "edit", schedule: "edit", licenses: "edit", safety: "edit", projects: "view", bigprojects: "view" }), caps: ["assistant"] },
-  accountant: { label: "محاسب — عرض وتصدير للمطابقة المالية", access: pick({ invoices: "export", bigprojects: "export", projects: "export", assign: "export" }), caps: ["assistant"] },
+  site_eng: { label: "مهندس موقع — التخطيط والرخص والسلامة", access: pick({ dispatch: "edit", schedule: "edit", licenses: "edit", safety: "edit", projects: "view", bigprojects: "view", minutes: "view" }), caps: ["assistant"] },
+  accountant: { label: "محاسب — عرض وتصدير للمطابقة المالية", access: pick({ invoices: "export", bigprojects: "export", projects: "export", assign: "export", minutes: "view" }), caps: ["assistant"] },
   viewer: { label: "مشاهد — عرض فقط", access: all("view"), caps: [] },
   custom: { label: "مخصّص — اختر لكل منصة", access: all("none"), caps: [] },
 };

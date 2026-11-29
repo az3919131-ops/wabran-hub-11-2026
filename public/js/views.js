@@ -54,6 +54,55 @@
     const P = homePeriod();
     HUB.withPeriod(P.period, () => homeInner(HUB.evaluateAll(), P));
   }
+  /* ---------- محاضر الاستلام (منصة التزام) ---------- */
+  const isImg = (f) => /^image\//.test(f.type || "") || /\.(png|jpe?g|webp|gif|heic)$/i.test(f.name || "");
+  function minFile(f) {
+    const href = `/api/minutes?file=${encodeURIComponent(f.id)}`;
+    return isImg(f) ? `<a class="min-th" href="#" data-minimg="${esc(f.id)}" title="${esc(f.name)}"><img alt="${esc(f.name)}" loading="lazy" data-minsrc="${esc(href)}"></a>`
+      : `<a class="min-f btn sm" href="#" data-minopen="${esc(f.id)}">📎 ${esc(f.name)}</a>`;
+  }
+  // الصور والملفات تُجلب برمز الدخول ثم تُعرض (لأنها محمية)
+  async function minBlob(id) { const r = await fetch(`/api/minutes?file=${encodeURIComponent(id)}`, { headers: HUB.Auth.headers() }); if (!r.ok) throw new Error("تعذّر جلب الملف"); return URL.createObjectURL(await r.blob()); }
+  function minHydrate(root) { (root || document).querySelectorAll("img[data-minsrc]:not([src])").forEach((img) => { const id = img.closest("[data-minimg]").dataset.minimg; minBlob(id).then((u) => { img.src = u; }).catch(() => { img.alt = "تعذّر عرض الصورة"; }); }); }
+  function minResults(j, q) {
+    if (j.error === "not_linked") return `<div class="note">منصة محاضر الاستلام غير مربوطة بعد. ${hasCap("users") ? "اربطها من صفحة «محاضر الاستلام» في القائمة الجانبية بحساب في منصة التزام." : "اطلب من مدير النظام ربطها."}</div>`;
+    if (j.error) return `<div class="note">محاضر الاستلام: ${esc(j.error)}</div>`;
+    const items = j.items || [], loose = j.loose || [];
+    if (!items.length && !loose.length) return "";
+    return `${items.map((it) => `<details class="hs-it min-it" open><summary><b class="num">${esc(it.id)}</b><span>محضر · ${esc(it.col)}</span><em>${it.files.length} مرفق</em></summary>
+      <dl>${it.fields.map(([k, v]) => `<div${String(v).replace(/\s+/g, "").includes(q) ? ' class="ex"' : ""}><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      ${it.files.length ? `<div class="min-files">${it.files.map(minFile).join("")}</div>` : ""}</details>`).join("")}
+      ${loose.length ? `<div class="min-files" style="margin-top:8px">${loose.map(minFile).join("")}</div>` : ""}`;
+  }
+  async function minSearch(q, el) {
+    try { const r = await fetch(`/api/minutes?q=${encodeURIComponent(q)}`, { headers: HUB.Auth.headers() }); const j = await r.json().catch(() => ({})); const html = minResults(j, String(q).replace(/\s+/g, "")); el.innerHTML = html ? `<section class="hs-g"><div class="hs-gh"><h3>محاضر الاستلام</h3><span class="count num">${(j.items || []).length}</span><a class="btn sm" href="${link("minutes")}">فتح المنصة</a></div>${html}</section>` : ""; minHydrate(el); }
+    catch (e) { el.innerHTML = ""; }
+  }
+  function minutesApp(p) {
+    const admin = hasCap("users");
+    view.innerHTML = `<div class="app-head nj-band">${window.NJ ? NJ.scene("band") : ""}<div>${BACK}<h1>${esc(p.name)}</h1><p>${esc(p.purpose)}</p></div><span class="open-btns"><a class="btn pri" href="${esc(p.url)}" target="_blank" rel="noopener">فتح منصة المحاضر ↗</a></span></div>
+      <section class="section panel hs"><form class="hs-form" id="minForm" role="search"><label for="minQ"><b>البحث في محاضر الاستلام</b><span>رقم أمر العمل أو اسم المشروع أو الموقع؛ تظهر بيانات المحضر وصوره ومرفقاته.</span></label>
+        <div class="hs-row"><input id="minQ" type="search" autocomplete="off" placeholder="مثال: 244056122"><button class="btn pri" type="submit">بحث</button></div></form><div id="minRes" aria-live="polite"></div></section>
+      ${admin ? `<section class="section panel" id="minLinkBox"><h3>ربط منصة التزام</h3><p class="hint">جارٍ قراءة حالة الربط…</p></section>` : ""}`;
+    if (admin) fetch("/api/minutes?status=1", { headers: HUB.Auth.headers() }).then((r) => r.json()).then((j) => {
+      const box = $("#minLinkBox"); if (!box) return;
+      box.innerHTML = j.link ? `<h3>ربط منصة التزام</h3><p><span class="pill p-ok">مربوط</span> بحساب <b class="ltr">${esc(j.link.user)}</b>${j.link.role ? ` (${esc(j.link.role)})` : ""} منذ ${esc(new Date(j.link.at).toLocaleString("ar-SA-u-nu-latn"))}.</p><button class="btn sm" type="button" data-minunlink>فك الربط</button>`
+        : `<h3>ربط منصة التزام</h3><p class="hint">التزام يسمح بجلسة واحدة لكل حساب، لذلك أنشئ في منصة التزام حساباً مخصصاً للبوابة بدور «مشاهد» واكتبه هنا (لا تستخدم حسابك الشخصي حتى لا تُغلق جلستك). يُحفظ مشفّراً على الخادم فقط.</p>
+          <form class="form" id="minLinkForm"><label class="f">اسم المستخدم في التزام<input id="minU" required dir="ltr" autocomplete="off"></label><label class="f">كلمة المرور<input id="minP" type="password" required dir="ltr" autocomplete="off"></label><button class="btn pri" type="submit">ربط</button></form><p class="msg" id="minLinkMsg" role="status"></p>`;
+    }).catch(() => {});
+  }
+  document.addEventListener("submit", async (e) => {
+    if (e.target.id === "minForm") { e.preventDefault(); const q = $("#minQ").value.trim(), el = $("#minRes"); el.innerHTML = `<p class="hint">جارٍ البحث في المحاضر…</p>`; await minSearch(q, el); if (!el.innerHTML) el.innerHTML = `<div class="empty"><h3>لا محاضر تطابق «${esc(q)}»</h3></div>`; }
+    if (e.target.id === "minLinkForm") { e.preventDefault(); const m = $("#minLinkMsg"); m.className = "msg"; m.textContent = "جارٍ الدخول لمنصة التزام…";
+      const r = await fetch("/api/minutes", { method: "POST", headers: { "content-type": "application/json", ...HUB.Auth.headers() }, body: JSON.stringify({ u: $("#minU").value, p: $("#minP").value }) }); const j = await r.json().catch(() => ({}));
+      if (!r.ok) { m.className = "msg err"; m.textContent = j.error || "تعذّر الربط"; return; } render(); }
+  });
+  document.addEventListener("click", async (e) => {
+    const im = e.target.closest("[data-minimg]"), op = e.target.closest("[data-minopen]"), un = e.target.closest("[data-minunlink]");
+    if (im || op) { e.preventDefault(); const id = (im || op).dataset.minimg || (op && op.dataset.minopen); try { const u = await minBlob(id); window.open(u, "_blank", "noopener"); } catch (x) { alert(x.message); } }
+    if (un) { if (!confirm("فك ربط منصة التزام؟")) return; await fetch("/api/minutes", { method: "DELETE", headers: HUB.Auth.headers() }); render(); }
+  });
+
   /* ---------- البحث الموحد: رقم أمر العمل / المستخلص / الفاتورة في كل المنصات ---------- */
   const HS_EDC = { woNumber: "أمر العمل", workType: "نوع العمل", category: "التصنيف", contractor: "المقاول", receiver: "المستلم", mobile: "الجوال", location: "الموقع", voltage: "الجهد", consultant: "الاستشاري", notificationNo: "رقم الإشعار", status: "الحالة", progress: "نسبة الإنجاز", notes: "ملاحظات", delayReason: "سبب التأخير" };
   const HS_LIC = { id: "رقم الرخصة", wo: "أمر العمل", loc: "الموقع", eng: "المهندس", end: "تاريخ الانتهاء", st: "الموقف في الملف", clsName: "التصنيف", why: "سبب التأخر", act: "الإجراء المطلوب" };
@@ -102,7 +151,14 @@
   }
   // النتائج تظهر أثناء الكتابة (بعد توقف قصير)، وزر «بحث» وEnter يعملان فوراً
   let hsT = null;
-  const hsRun = () => { ui.hq = (document.getElementById("hsQ") || {}).value || ""; const r = document.getElementById("hsRes"); if (r) r.innerHTML = ui.hq.trim() ? homeSearch(ui.hq) : ""; };
+  let hsSeq = 0;
+  const hsRun = () => {
+    ui.hq = (document.getElementById("hsQ") || {}).value || ""; const r = document.getElementById("hsRes"); if (!r) return;
+    r.innerHTML = ui.hq.trim() ? homeSearch(ui.hq) + '<div id="hsMin"></div>' : "";
+    // محاضر الاستلام (من منصة التزام) تُضاف عند وصولها
+    const q = ui.hq.trim(), n = ++hsSeq, el = document.getElementById("hsMin");
+    if (el && q.length >= 2 && (HUB.user && (HUB.user.access.minutes || "none") !== "none")) { el.innerHTML = `<p class="hint">جارٍ البحث في محاضر الاستلام…</p>`; minSearch(q, el).then(() => { if (n !== hsSeq) return; const no = r.querySelector(".empty"); if (no && el.innerHTML) no.remove(); }); }
+  };
   document.addEventListener("submit", (e) => { if (e.target.id === "hsForm") { e.preventDefault(); clearTimeout(hsT); hsRun(); } });
   document.addEventListener("input", (e) => { if (e.target.id === "hsQ") { clearTimeout(hsT); hsT = setTimeout(hsRun, 250); } });
 
@@ -981,7 +1037,7 @@
     if (r.name === "go") goPage(reg(r.app));
     else if (r.name === "home") home();
     else if (r.name === "settings") settings();
-    else { const p = reg(r.app); if (p.kind === "linked") linkedApp(p, r.tab); else if (p.id === "licenses") licensesApp(p, r.tab); else if (p.id === "dispatch") dispatchApp(p, r.tab); else safetyApp(p); }
+    else { const p = reg(r.app); if (p.kind === "linked") linkedApp(p, r.tab); else if (p.id === "licenses") licensesApp(p, r.tab); else if (p.id === "dispatch") dispatchApp(p, r.tab); else if (p.id === "minutes") minutesApp(p); else safetyApp(p); }
     $("#side").classList.remove("open"); $("#menuBtn").setAttribute("aria-expanded", "false");
   }
   let lastApp = parse().app;

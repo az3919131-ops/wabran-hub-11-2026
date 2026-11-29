@@ -132,6 +132,17 @@
       url: "https://najran-safety-cards.netlify.app/",
       source: "https://claude.ai/artifact/TLfTbRDsQCFc2GUMUJgSxr",
     },
+    {
+      id: "minutes",
+      name: "محاضر الاستلام",
+      short: "المحاضر",
+      icon: "M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5M9 8h3",
+      purpose: "محاضر الاستلام في منصة التزام: البحث برقم أمر العمل أو المشروع وعرض صور المحضر ومرفقاته",
+      kind: "native",
+      url: "https://iltizam-najran.netlify.app/app/minutes/",
+      noFrame: true,
+      noLedger: true,
+    },
   ];
   window.REGISTRY_ALL = window.REGISTRY.slice();
 })();
