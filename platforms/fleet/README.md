@@ -5,6 +5,8 @@ React + TypeScript + Vite + Tailwind · Supabase (PostgreSQL / Auth / Storage) �
 
 Project Manager Eng. Ahmed Zahran
 
+**Live (local mode, no shared DB yet):** https://smart-fleet-najran.netlify.app — Netlify site `smart-fleet-najran`, deployed from this folder.
+
 See also: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) · [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) · [`.env.example`](.env.example)
 
 ---
