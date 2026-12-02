@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { VersionConflictError, type DataAdapter, type UploadResult } from '../data/adapter';
 import { LocalAdapter } from '../data/localAdapter';
 import { SupabaseAdapter, getSupabase, supabaseConfigured } from '../data/supabaseAdapter';
-import { emptyDb, type Db, type EquipmentDocument, type OperationalStatus, type PendingApproval, type Role, type TableMap, type TableName } from '../data/types';
+import { ROLES, emptyDb, type Db, type EquipmentDocument, type OperationalStatus, type PendingApproval, type Role, type TableMap, type TableName } from '../data/types';
 import { buildAlerts, type Alert } from '../lib/alerts';
 import { uid, nowIso } from '../lib/id';
 import { can as canRole, type Capability } from '../lib/permissions';
@@ -78,6 +78,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (mode === 'local') {
       try {
+        // Direct-entry link for local (no shared DB) mode only: /?login=admin  — ignored entirely when Supabase auth is configured.
+        const q = new URLSearchParams(location.search);
+        const want = q.get('login') as Role | null;
+        if (want && (ROLES as readonly string[]).includes(want)) {
+          const u: AppUser = { id: 'local-' + want, email: `${want}@local`, name: q.get('name') || want, role: want, driver_id: null };
+          localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
+          setUser(u);
+          history.replaceState(null, '', location.pathname);
+          setAuthLoading(false);
+          return;
+        }
         const raw = localStorage.getItem(LOCAL_USER_KEY);
         if (raw) setUser(JSON.parse(raw));
       } catch {
