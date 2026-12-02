@@ -496,3 +496,24 @@ tr.tot td{background:var(--soft)}
 .min-th{display:block;width:120px;height:90px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
 .min-th img{width:100%;height:100%;object-fit:cover;display:block}
 .min-th:focus-visible{outline:3px solid var(--energy-orange)}
+
+/* تنبيه البطاقات المنتهية في الصفحة الرئيسية */
+.ca{margin-top:14px;border-radius:16px;padding:16px 18px;background:color-mix(in srgb,var(--bad) 7%,var(--panel,#fff));border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);border-inline-start:5px solid var(--bad)}
+.ca.warn{background:color-mix(in srgb,#F37021 7%,var(--panel,#fff));border-color:color-mix(in srgb,#F37021 35%,transparent);border-inline-start-color:#F37021}
+.ca-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ca-h>div{flex:1;min-width:220px}
+.ca-h h2{margin:0;font-size:1.05rem}
+.ca-h p{margin:2px 0 0;font-size:.9rem;opacity:.85}
+.ca-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bad);color:#fff;font-weight:800;flex:none}
+.ca.warn .ca-ic{background:#F37021}
+.ca-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.ca-k{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:var(--panel,#fff);cursor:pointer;font:inherit;color:inherit;text-align:start}
+.ca-k b{font-size:1.5rem;line-height:1;color:var(--bad)}
+.ca-k.warn b{color:#F37021}
+.ca-k small{font-size:.75rem;color:#B45309}
+.ca-k:hover{outline:2px solid color-mix(in srgb,var(--bad) 45%,transparent)}
+.ca-who{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.ca-who li{display:flex;gap:6px;align-items:baseline;padding:5px 10px;border-radius:999px;background:var(--panel,#fff);border:1px solid color-mix(in srgb,currentColor 12%,transparent);font-size:.82rem}
+.ca-who em{font-style:normal;color:var(--bad)}
+.ca-who .more{opacity:.7}
+@media (max-width:600px){.ca{padding:14px}.ca-h .btn{width:100%}}

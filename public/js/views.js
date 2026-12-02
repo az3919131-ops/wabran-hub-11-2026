@@ -162,6 +162,26 @@
   document.addEventListener("submit", (e) => { if (e.target.id === "hsForm") { e.preventDefault(); clearTimeout(hsT); hsRun(); } });
   document.addEventListener("input", (e) => { if (e.target.id === "hsQ") { clearTimeout(hsT); hsT = setTimeout(hsRun, 250); } });
 
+  // تنبيه البطاقات المنتهية (عامل مشارك / الإقامة / TUV) أعلى الصفحة الرئيسية
+  function cardAlert() {
+    if (lvl("safety") === "none") return "";
+    const rows = (S.cards && S.cards.rows) || [];
+    const T = [["exp", "عامل مشارك", ""], ["expIqama", "الإقامة", "iqama"], ["expTuv", "TUV", "tuv"]];
+    const days = (d) => (d ? -U.daysFrom(d) : null);
+    const cnt = T.map(([f, l, k]) => { let e = 0, w = 0; rows.forEach((r) => { const v = days(r[f]); if (v == null || isNaN(v)) return; if (v < 0) e++; else if (v <= 7) w++; }); return { f, l, k, e, w }; });
+    const totE = cnt.reduce((a, c) => a + c.e, 0), totW = cnt.reduce((a, c) => a + c.w, 0);
+    if (!totE && !totW) return "";
+    const who = rows.map((r) => ({ r, ex: T.filter(([f]) => { const v = days(r[f]); return v != null && v < 0; }).map(([, l]) => l) })).filter((x) => x.ex.length).sort((a, b) => b.ex.length - a.ex.length);
+    const chip = (c) => `<button type="button" class="ca-k ${c.e ? "bad" : "warn"}" data-capre="${c.k ? c.k + "-exp" : "expired"}"><b class="num">${c.e}</b><span>${esc(c.l)} منتهية</span>${c.w ? `<small>+${c.w} خلال 7 أيام</small>` : ""}</button>`;
+    return `<section class="section ca ${totE ? "bad" : "warn"}" role="alert">
+      <div class="ca-h"><span class="ca-ic" aria-hidden="true">!</span><div><h2>تنبيه بطاقات السلامة</h2>
+        <p>${totE ? `<b class="num">${totE}</b> بطاقة منتهية لدى <b class="num">${who.length}</b> عامل` : "لا بطاقات منتهية"}${totW ? ` · <b class="num">${totW}</b> تنتهي خلال 7 أيام` : ""}. اضغط أي نوع لعرض قائمته.</p></div>
+        <a class="btn sm" href="${link("safety")}">فتح بطاقات السلامة</a></div>
+      <div class="ca-ks">${cnt.map(chip).join("")}</div>
+      ${who.length ? `<ul class="ca-who">${who.slice(0, 8).map((x) => `<li><b>${esc(x.r.name || x.r.emp)}</b><span class="num">${esc(x.r.emp)}</span><em>${x.ex.map(esc).join(" · ")}</em></li>`).join("")}${who.length > 8 ? `<li class="more">و${who.length - 8} آخرون</li>` : ""}</ul>` : ""}
+    </section>`;
+  }
+
   function homeInner(E, P) {
     const rank = { bad: 0, warn: 1 };
     const hot = E.items.filter((i) => i.level === "bad" || i.level === "warn").sort((a, b) => rank[a.level] - rank[b.level]);
@@ -191,6 +211,7 @@
     const hr = new Date().getHours(), greet = hr < 12 ? "صباح الخير" : "مساء الخير";
     view.innerHTML = `
       <section class="nj-hero">${window.NJ ? NJ.scene("home") : ""}<div class="nj-hero-text"><p class="nj-greet">${greet}، ${esc((HUB.user && HUB.user.name) || "")}</p><h1>مشاريع قطاع الطاقة في نجران</h1><p class="nj-sub">${U.longDate()} · ${E.covered} من ${E.total} منصات لها بيانات اليوم</p></div></section>
+      ${cardAlert()}
       <section class="section panel hs">
         <form class="hs-form" id="hsForm" role="search"><label for="hsQ"><b>البحث عن أمر عمل أو مشروع أو موقع</b><span>اكتب رقم أمر العمل أو المستخلص أو الفاتورة، أو اسم المشروع أو الموقع، لتظهر حالاته في كل المنصات.</span></label>
           <div class="hs-row"><input id="hsQ" type="search" autocomplete="off" placeholder="مثال: 244056122 أو الشرفة الجنوبية" value="${esc(ui.hq || "")}"><button class="btn pri" type="submit">بحث</button></div></form>
@@ -910,7 +931,8 @@
   function safetyApp(p) {
     view.innerHTML = `<div class="app-head nj-band">${window.NJ ? NJ.scene("band") : ""}<div>${BACK}<h1>${esc(p.name)}</h1><p>${esc(p.purpose)} · التطبيق نفسه يعمل داخل البوابة وعلى رابطه المستقل، والبيانات واحدة.</p></div>
       ${openBtns(p)}</div><div id="saMount" style="margin-top:18px"></div>`;
-    saInst = SafetyApp.mount($("#saMount"), { api: "/api/data", seed: S.cards, headers: () => HUB.Auth.headers(), canEdit: canEditP("safety"), canExport: canExpP("safety"), onChange: (v) => { S.cards = v; U.ls.set("cards", v); U.ls.set("ctxAt", 0); HUB.pushContext(); E = HUB.evaluateAll(); } });
+    let pre = ""; try { pre = sessionStorage.getItem("saPreset") || ""; sessionStorage.removeItem("saPreset"); } catch (e) {}
+    saInst = SafetyApp.mount($("#saMount"), { preset: pre, api: "/api/data", seed: S.cards, headers: () => HUB.Auth.headers(), canEdit: canEditP("safety"), canExport: canExpP("safety"), onChange: (v) => { S.cards = v; U.ls.set("cards", v); U.ls.set("ctxAt", 0); HUB.pushContext(); E = HUB.evaluateAll(); } });
   }
   const CMAP = { emp: /^emp/, name: /name|الاسم/, iqama: /iqama|الإقامة|الاقامة/, badge: /badge|بطاقةالمقاول/, sap: /^sap/, exp: /expiry|انتهاء/, remark: /remark|ملاحظ/ };
   function parseCardDate(v) {
@@ -1050,8 +1072,9 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   document.addEventListener("click", async (ev) => {
-    const t = ev.target.closest("[data-wolink],[data-schm],[data-pkcls],[data-logout],[data-dsprint],[data-dspng],[data-edcprint],[data-ddst],[data-ddexp],[data-hper],[data-dexp],[data-dlexp],[data-lexp],[data-dfreset],[data-lfreset],[data-licper],#syncNow,[data-dsf],[data-tpl],[data-dscsv],[data-dsclear],[data-dsparse],#dsCommit,#dsCancel,[data-go],[data-licf],[data-csv],[data-theme],#licCommit,#licCancel,#cardCommit,#cardCancel,#genSummary,#settingsBtn,#menuBtn");
+    const t = ev.target.closest("[data-capre],[data-wolink],[data-schm],[data-pkcls],[data-logout],[data-dsprint],[data-dspng],[data-edcprint],[data-ddst],[data-ddexp],[data-hper],[data-dexp],[data-dlexp],[data-lexp],[data-dfreset],[data-lfreset],[data-licper],#syncNow,[data-dsf],[data-tpl],[data-dscsv],[data-dsclear],[data-dsparse],#dsCommit,#dsCancel,[data-go],[data-licf],[data-csv],[data-theme],#licCommit,#licCancel,#cardCommit,#cardCancel,#genSummary,#settingsBtn,#menuBtn");
     if (!t) return;
+    if (t.dataset.capre) { try { sessionStorage.setItem("saPreset", t.dataset.capre); } catch (e) {} location.hash = link("safety"); return; }
     if (t.dataset.go) { location.hash = t.dataset.go; return; }
     if (t.id === "menuBtn") { const o = $("#side").classList.toggle("open"); t.setAttribute("aria-expanded", String(o)); return; }
     if (t.id === "settingsBtn") { location.hash = "#/settings"; return; }

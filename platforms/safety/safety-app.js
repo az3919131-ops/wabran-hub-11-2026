@@ -72,6 +72,8 @@
     const BASE = String(api).replace(/\/data(\?.*)?$/, "");
     const S = { rows: [], asof: "", tab: "overview", f: { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }, pending: null, sort: "left", msg: "", imp: { type: "shared", rows: null, src: null, note: "" }, att: null };
     try { const t = localStorage.getItem("sc_tab2"); if (t) S.tab = t; } catch (e) {}
+    // فتح مباشر على قائمة مفلترة (من تنبيه الصفحة الرئيسية): "expired" أو "iqama-exp" أو "tuv-exp"
+    if (opt.preset) { const k = opt.preset; if (k === "expired") S.f.st = "expired"; else if (/^(iqama|tuv)-/.test(k)) S.f.ct = k; S.tab = "report"; }
 
     async function load() {
       el.innerHTML = '<div class="sa-empty">جارٍ تحميل البطاقات…</div>';
