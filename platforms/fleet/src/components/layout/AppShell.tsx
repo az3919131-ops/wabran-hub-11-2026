@@ -19,6 +19,7 @@ interface Item {
 }
 const ITEMS: Item[] = [
   { key: 'dashboard', path: '/', icon: LayoutDashboard, ar: 'لوحة الإدارة التنفيذية', en: 'Executive Dashboard' },
+  { key: 'import', path: '/import', icon: FileUp, ar: 'مركز استيراد Excel', en: 'Excel Import Center' },
   { key: 'equipment', path: '/equipment', icon: Truck, ar: 'جميع المعدات', en: 'All Equipment' },
   { key: 'equipment/new', path: '/equipment/new', icon: PlusCircle, ar: 'إضافة معدة جديدة', en: 'Add Equipment' },
   { key: 'locations', path: '/locations', icon: MapPin, ar: 'مواقع المعدات', en: 'Equipment Locations' },
@@ -34,7 +35,6 @@ const ITEMS: Item[] = [
   { key: 'assignments', path: '/assignments', icon: Split, ar: 'توزيع المعدات على المواقع', en: 'Equipment Assignments' },
   { key: 'daily', path: '/daily', icon: CalendarCheck, ar: 'الحالة اليومية للمعدات', en: 'Daily Equipment Status' },
   { key: 'whatsapp', path: '/whatsapp', icon: MessageCircle, ar: 'تحديثات WhatsApp', en: 'WhatsApp Updates' },
-  { key: 'import', path: '/import', icon: FileUp, ar: 'مركز استيراد Excel', en: 'Excel Import Center' },
   { key: 'sharepoint', path: '/sharepoint', icon: Share2, ar: 'SharePoint Center', en: 'SharePoint Center' },
   { key: 'alerts', path: '/alerts', icon: Bell, ar: 'مركز التنبيهات', en: 'Alerts Center' },
   { key: 'reports', path: '/reports', icon: BarChart3, ar: 'التقارير', en: 'Reports' },
