@@ -48,13 +48,27 @@
   function closeGate() { var g = document.getElementById("wbnGate"); if (g) g.remove(); }
   function title() { var x = P.find(function (p) { return p[0] === me; }); return x ? x[1] : "منصة الوبران"; }
   function showLogin(msg) {
-    var g = gate('<h2>تسجيل الدخول</h2><p>' + title() + ' — ادخل بحساب منصة الوبران الموحد.</p><form id="wbnLf"><label>البريد الإلكتروني<input type="email" id="wbnE" required autocomplete="username"></label><label>كلمة المرور<input type="password" id="wbnP" required autocomplete="current-password"></label><button type="submit">دخول</button></form><div class="m" id="wbnM">' + (msg || "") + '</div><a class="b lnk" href="' + HUB + '">نسيت كلمة المرور؟ استرجعها من منصة الوبران</a>');
+    var g = gate('<h2>تسجيل الدخول</h2><p>' + title() + ' — ادخل بحساب منصة الوبران الموحد.</p><form id="wbnLf"><label>البريد الإلكتروني<input type="email" id="wbnE" required autocomplete="username"></label><label>كلمة المرور<input type="password" id="wbnP" required autocomplete="current-password"></label><button type="submit">دخول</button></form><div class="m" id="wbnM">' + (msg || "") + '</div><button type="button" class="lnk" id="wbnForgot">نسيت كلمة المرور؟</button>');
+    g.querySelector("#wbnForgot").addEventListener("click", function () { showForgot(g.querySelector("#wbnE").value); });
     g.querySelector("#wbnLf").addEventListener("submit", function (e) {
       e.preventDefault(); var m = g.querySelector("#wbnM"); m.textContent = "جارٍ الدخول…";
       fetch(API + "login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: g.querySelector("#wbnE").value, password: g.querySelector("#wbnP").value }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (x) { if (!x.ok) { m.textContent = x.j.error || "تعذّر الدخول"; return; } LS.set(TK, x.j.token); accept(x.j.user); })
         .catch(function () { m.textContent = "تعذّر الاتصال بمنصة الوبران"; });
+    });
+  }
+  // نسيت كلمة المرور: يرسل منصة الوبران رابط تعيين كلمة مرور جديدة إلى بريد الحساب (صالح 30 دقيقة)
+  function showForgot(email) {
+    var g = gate('<h2>نسيت كلمة المرور</h2><p>اكتب بريد حسابك في منصة الوبران، وسيصلك رابط لتعيين كلمة مرور جديدة.</p><form id="wbnFf"><label>البريد الإلكتروني<input type="email" id="wbnFe" required autocomplete="username"></label><button type="submit">إرسال رابط الاسترجاع</button></form><div class="m" id="wbnFm"></div><button type="button" class="lnk" id="wbnBack">رجوع لتسجيل الدخول</button>');
+    g.querySelector("#wbnFe").value = email || "";
+    g.querySelector("#wbnBack").addEventListener("click", function () { showLogin(); });
+    g.querySelector("#wbnFf").addEventListener("submit", function (e) {
+      e.preventDefault(); var m = g.querySelector("#wbnFm"); m.style.color = "#56686D"; m.textContent = "جارٍ الإرسال…";
+      fetch(API + "forgot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: g.querySelector("#wbnFe").value }) })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (x) { m.style.color = x.ok ? "#057A55" : "#B8332A"; m.textContent = x.ok ? (x.j.message || "أُرسل الرابط إلى بريدك.") : (x.j.error || "تعذّر الإرسال"); })
+        .catch(function () { m.style.color = "#B8332A"; m.textContent = "تعذّر الاتصال بمنصة الوبران"; });
     });
   }
   function accept(u) {

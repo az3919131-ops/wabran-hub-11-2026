@@ -33,7 +33,8 @@ const listeners = new Set<(on: boolean) => void>();
 export async function hubReady(ms = 15000): Promise<HubUser | null> {
   const a = window.WabranAuth;
   if (!a) return null;
-  const u = await Promise.race([a.ready, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+  // ms = 0: wait until the person finishes signing in on the Wabran sign-in screen
+  const u = ms > 0 ? await Promise.race([a.ready, new Promise<null>((r) => setTimeout(() => r(null), ms))]) : await a.ready;
   if (u && !linkedUser) {
     linkedUser = u;
     listeners.forEach((f) => f(true));

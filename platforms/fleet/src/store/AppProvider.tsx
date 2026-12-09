@@ -102,7 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         /* ignore */
       }
       // Signed in to the Najran hub: same account here, role from the hub permission on «equipment»
-      void hubReady().then((hu) => {
+      void hubReady(0).then((hu) => {
         if (hu) {
           const lv = (hu.access && hu.access.equipment) || 'none';
           const role: Role = hu.role === 'admin' ? 'admin' : lv === 'edit' ? 'fleet_supervisor' : 'viewer';
