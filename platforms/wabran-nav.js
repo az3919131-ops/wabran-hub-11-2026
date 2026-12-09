@@ -18,7 +18,8 @@
     ["assign", "تحليل إسناد أوامر العمل"],
     ["dispatch", "تخطيط العمل اليومي"],
     ["licenses", "موقف الرخص"],
-    ["safety", "بطاقات السلامة"]
+    ["safety", "بطاقات السلامة"],
+    ["equipment", "منصة المعدات والأسطول (TUV)"]
   ];
   var LS = { get: function (k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }, set: function (k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch (e) {} } };
 

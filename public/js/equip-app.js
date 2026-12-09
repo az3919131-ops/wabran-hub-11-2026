@@ -18,9 +18,9 @@
 
   // ترجمة رموز منصة المعدات
   const OP = { unknown: "غير مسجلة", working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
-  const AV = { available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
+  const AV = { ready: "جاهزة", inspection: "تحت الفحص", maintenance: "صيانة", out_of_service: "خارج الخدمة", unknown: "غير معروفة", available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
   const TS = { valid: "سارية", expiring_soon: "تنتهي قريباً", expired: "منتهية", no_record: "بلا سجل", no_certificate: "بلا شهادة", unverified: "غير متحقق" };
-  const LC = { fresh: "موقع محدّث", stale: "موقع قديم", none: "بلا موقع", unknown: "غير معروف" };
+  const LC = { recent: "موقع حديث", fresh: "موقع محدّث", stale: "موقع قديم", none: "بلا موقع", unknown: "غير معروف" };
   const tr = (m, v) => { const k = String(v ?? "").trim(); return m[k.toLowerCase()] || k; };
 
   // الأوراق
@@ -48,7 +48,8 @@
     // الصفوف مع الأوراق والحسابات
     function all() {
       return (opt.rows() || []).filter((r) => r.np).map((r) => {
-        const d = docOf(r.np), tuvExp = d.expTuv || r.tuvExp || null, expIst = d.expIst || r.istExp || null;
+        const d0 = docOf(r.np), fd = r.fleetDocs || {}, mf = (a, b) => (a || []).concat((b || []).filter((x) => x && x.id && !(a || []).some((y) => y.id === x.id)));
+        const d = { ...d0, files: { ...(d0.files || {}), ist: mf((d0.files || {}).ist, fd.ist), tuv: mf((d0.files || {}).tuv, fd.tuv) } }, tuvExp = d.expTuv || r.tuvExp || null, expIst = d.expIst || r.istExp || null;
         return { ...r, np: String(r.np), opT: tr(OP, r.op), avT: tr(AV, r.avail), tsT: tr(TS, r.status), loc: tr(LC, r.loc), tuvExp, expIst, leftTuv: daysTo(tuvExp), leftIst: daysTo(expIst), files: d.files || {} };
       }).sort((a, b) => (a.leftTuv ?? 1e9) - (b.leftTuv ?? 1e9));
     }

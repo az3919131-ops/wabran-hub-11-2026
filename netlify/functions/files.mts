@@ -7,7 +7,7 @@ import { currentUser, hasPlatform, canEdit, json, cors } from "../lib/auth.mts";
 //   PUT    /api/files?scope=cards&name=…&type=…   (جسم الطلب = الملف، حتى 5 ميجا) → { id, name, type, size }
 //   GET    /api/files?id=…                        → الملف
 //   DELETE /api/files?id=…
-const SCOPE: Record<string, string> = { cards: "safety", equip: "equipment" };
+const SCOPE: Record<string, string> = { cards: "safety", equip: "equipment", fleet: "equipment" };
 const MAX = 5 * 1024 * 1024;
 const store = () => getStore({ name: "wabran-files", consistency: "strong" });
 

@@ -27,12 +27,13 @@ export const ROLES: Record<string, { label: string; access: Record<string, strin
 // المفاتيح في القاعدة المشتركة وما يقابلها من منصات (للتحقق من صلاحية القراءة والكتابة)
 export const KEY_PLATFORM: Record<string, string | null> = {
   cards: "safety", licenses: "licenses", dispatch: "dispatch",
-  ds_bigprojects: "bigprojects", ds_projects: "projects", ds_schedule: "schedule", ds_invoices: "invoices", ds_assign: "assign", ds_dispatch: "dispatch", ds_equipment: "equipment", equipdocs: "equipment",
+  ds_bigprojects: "bigprojects", ds_projects: "projects", ds_schedule: "schedule", ds_invoices: "invoices", ds_assign: "assign", ds_dispatch: "dispatch", ds_equipment: "equipment", equipdocs: "equipment", fleet_db: "equipment", fleet_rev: "equipment",
   snapshots: null, summary: null, context: null, log: null, sync: null,
 };
 
 // المنصات المستقلة المسموح لها باستخدام الدخول الموحد
 export const ORIGINS = new Set([
+  "https://tuvnajran.netlify.app",
   "https://najran-safety-cards.netlify.app",
   "https://najran-dispatch-board.netlify.app",
   "https://wabran-licenses-platform.netlify.app",

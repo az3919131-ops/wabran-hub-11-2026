@@ -1,0 +1,41 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-canvas text-navy font-sans antialiased; margin: 0; }
+  * { @apply border-slate-200; }
+  :focus-visible { outline: 2px solid #159A92; outline-offset: 2px; }
+  input, select, textarea, button { font-family: inherit; }
+  ::selection { background: #159A9244; }
+  /* numbers stay LTR inside RTL text */
+  .num, .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-card; }
+  .tbl { @apply w-full text-sm; border-collapse: separate; border-spacing: 0; }
+  .tbl th { @apply sticky top-0 z-[1] whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2 text-start text-xs font-bold text-slate-600; }
+  .tbl td { @apply border-b border-slate-100 px-3 py-2 align-middle; }
+  .tbl tbody tr:hover td { @apply bg-teal/5; }
+  .field { @apply h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm placeholder:text-slate-400 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/25 disabled:bg-slate-100; }
+  textarea.field { @apply h-auto py-2; }
+}
+
+/* Leaflet needs its own box model */
+.leaflet-container { font-family: inherit; direction: ltr; border-radius: 12px; }
+
+/* ---- print: used for "PDF" export (browser print → Save as PDF) ---- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .card { box-shadow: none !important; }
+  .tbl th { position: static; }
+  .print-only { display: block !important; }
+}
+.print-only { display: none; }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

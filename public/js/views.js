@@ -282,7 +282,7 @@
       <div role="tabpanel">${body}</div>`;
   }
   // المنصات المستقلة المرتبطة بالدخول الموحد (داخل أي إطار في البوابة) تطلب رمز الدخول، فيُرسل لنطاقها فقط
-  const SSO = new Set(["https://najran-safety-cards.netlify.app", "https://najran-dispatch-board.netlify.app", "https://wabran-licenses-platform.netlify.app", "https://najran-wabran-dor-dashboard.netlify.app", "https://work-orders-control-center.netlify.app"]);
+  const SSO = new Set(["https://tuvnajran.netlify.app", "https://najran-safety-cards.netlify.app", "https://najran-dispatch-board.netlify.app", "https://wabran-licenses-platform.netlify.app", "https://najran-wabran-dor-dashboard.netlify.app", "https://work-orders-control-center.netlify.app"]);
   window.addEventListener("message", (e) => {
     if (!SSO.has(e.origin) || !e.data || e.data.type !== "wabran-ready" || !e.source || !HUB.Auth.token) return;
     const fromFrame = [...document.querySelectorAll("iframe")].some((f) => f.contentWindow === e.source);
@@ -718,6 +718,17 @@
     else if (a === "del") { ui.woRows.splice(+b.dataset.i, 1); render(); }
   });
 
+  // منصة المعدات مرتبطة مباشرة: أي تعديل فيها يُنشر في ds_equipment، فتتحدث لوحتها هنا تلقائياً كل 20 ثانية
+  setInterval(async () => {
+    const r = parse(); if (r.app !== "equipment" || document.hidden || !HUB.Auth.token) return;
+    const tab = r.tab || "overview"; if (tab === "docs" || tab === "data" || tab === "board") return;
+    try {
+      const res = await fetch("/api/data?key=ds_equipment", { cache: "no-store", headers: HUB.Auth.headers() }); if (!res.ok) return;
+      const j = await res.json(), v = j.value, cur = S.ds.equipment;
+      if (v && v.rows && (!cur || (v.syncedAt || v.asof) !== (cur.syncedAt || cur.asof))) { S.ds.equipment = v; E = HUB.evaluateAll(); if (parse().app === "equipment") render(); }
+    } catch (e) {}
+  }, 20000);
+
   function linkedApp(p, tab) {
     if (p.id === "bigprojects" && !ui.bpRefreshed) {
       ui.bpRefreshed = true; // تحديث فوري من آخر تقرير مرفوع في المنصة الأصلية
@@ -743,7 +754,7 @@
 
     if (tab === "woadd") body = woAddView();
     else if (tab === "docs") body = A ? `<div id="eqMount"></div>` : needData;
-    else if (eqDocs && tab === "data") body = EqDash.syncPanel(canEditP(p.id)) + dataTab(p, A, ds);
+    else if (eqDocs && tab === "data") body = EqDash.syncPanel(canEditP(p.id), ds) + dataTab(p, A, ds);
     else if (eqDocs && !A) body = `<div class="panel empty"><h3>لم تصل بيانات المعدات بعد</h3><p>منصة المعدات تحفظ بياناتها في متصفح الجهاز الذي تُدار منه. من «تحديث البيانات» اضغط «مزامنة الآن»، أو صدّر «جميع المعدات» Excel من المنصة وارفعه، ليظهر هنا داش بورد المعدات كاملاً.</p><button class="btn pri" data-go="${link(p.id, "data")}" type="button">تحديث البيانات</button></div>`;
     else if (eqDocs && tab === "overview") body = stale + EqDash.overview(eqRows, ds, link);
     else if (eqDocs && tab === "analysis") body = stale + EqDash.analysis(eqRows);

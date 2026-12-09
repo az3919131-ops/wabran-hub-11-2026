@@ -11,20 +11,22 @@
   const ORIGIN = "https://tuvnajran.netlify.app";
   const SYNC_URL = ORIGIN + "/?login=admin&hubsync=1";
   const OP = { unknown: "غير مسجلة", working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", awaiting_documents: "بانتظار المستندات", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
-  const AV = { available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
+  const AV = { ready: "جاهزة", inspection: "تحت الفحص", maintenance: "صيانة", out_of_service: "خارج الخدمة", unknown: "غير معروفة", available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
   const TS = { valid: "سارية", expiring_soon: "تنتهي قريباً", expired: "منتهية", no_record: "بلا سجل", no_certificate: "بلا شهادة", unverified: "غير متحقق" };
   const tr = (m, v) => { const k = String(v ?? "").trim(); return m[k.toLowerCase()] || k; };
   const PAL = ["#0F2537", "#F37021", "#14806B", "#C89B6E", "#2B6CB0", "#7C3AED", "#94A3B8", "#B45309"];
 
   // تطبيع صف المعدة مع أوراقها المحفوظة في البوابة
   function norm(r, docs) {
-    const d = (docs && docs.items && docs.items[r.np]) || {};
+    const d0 = (docs && docs.items && docs.items[r.np]) || {}, fd = r.fleetDocs || {};
+    const mergeF = (a, b) => (a || []).concat((b || []).filter((x) => x && x.id && !(a || []).some((y) => y.id === x.id)));
+    const d = { ...d0, files: { ist: mergeF((d0.files || {}).ist, fd.ist), tuv: mergeF((d0.files || {}).tuv, fd.tuv) } };
     const tuvExp = d.expTuv || r.tuvExp || null, istExp = d.expIst || r.istExp || null, inspNext = r.inspNext || null;
     const L = (x) => (x ? -U.daysFrom(x) : null);
     const lt = L(tuvExp), li = L(istExp), ln = L(inspNext);
     const ts = String(r.status || "").toLowerCase();
     const tuvSt = /no_record|no_certificate/.test(ts) || (!tuvExp && !/valid|expir/.test(ts)) ? "none" : lt != null ? (lt < 0 ? "exp" : lt <= 30 ? "soon" : lt <= 90 ? "ok" : "ok90") : /expired/.test(ts) ? "exp" : /expiring/.test(ts) ? "soon" : "ok";
-    const ready = /^(working|standby|available)$/i.test(String(r.op || "").trim()) && (lt == null || lt >= 0) && !/blocked/.test(String(r.avail || r.blockers || ""));
+    const ready = typeof r.ready === "boolean" ? r.ready : /^(working|standby|available)$/i.test(String(r.op || "").trim()) && (lt == null || lt >= 0) && !/blocked/.test(String(r.avail || r.blockers || ""));
     return { ...r, opT: tr(OP, r.op) || "غير معروفة", avT: tr(AV, r.avail), tsT: tr(TS, r.status), typeT: r.type || r.desc || "غير مصنفة", projectT: r.project || "غير محدد", driverT: r.driver || "غير مسندة",
       tuvExp, istExp, inspNext, lt, li, ln, tuvSt, inspOver: (ln != null && ln < 0) || /overdue/.test(String(r.inspStatus || "")), ready, files: d.files || {} };
   }
@@ -182,11 +184,12 @@
     }
     window.addEventListener("message", on);
   }
-  function syncPanel(canEdit) {
-    return `<div class="panel eqd-sync"><div><h3>مزامنة مباشرة من منصة المعدات</h3>
-      <p class="hint">منصة المعدات تحفظ بياناتها في متصفح الجهاز الذي تُدار منه. اضغط «مزامنة الآن» من نفس الجهاز والمتصفح: تُفتح المنصة لثوانٍ وترسل كل المعدات وأوراقها إلى منصة الوبران ثم تُغلق، وتُحفظ في القاعدة المشتركة لتظهر لكل المستخدمين.</p>
-      <p class="note" style="margin:8px 0 0">تتطلب هذه الميزة إضافة «جسر المزامنة» في كود منصة المعدات (?hubsync=1). إن لم يكن مضافاً بعد فاستخدم رفع ملف Excel أدناه.</p></div>
-      ${canEdit ? `<div class="eqd-sbtn"><button class="btn pri" type="button" id="eqSync">مزامنة الآن</button><p class="msg" id="eqSyncMsg" role="status"></p></div>` : ""}</div>`;
+  function syncPanel(canEdit, ds) {
+    const live = ds && ds.source === "tuvnajran";
+    return `<div class="panel eqd-sync"><div><h3>الربط المباشر مع منصة المعدات</h3>
+      <p class="hint">منصة المعدات مرتبطة بقاعدة الوبران المشتركة وتدخل بحساب الوبران نفسه: أي إضافة أو تعديل فيها (مستقلة أو من تبويب «المنصة الأصلية» هنا) يُحفظ مرة واحدة ويظهر في كل الأجهزة، ويُحدّث هذا الداش بورد تلقائياً.</p>
+      <p class="meta" style="margin:8px 0 0">${live ? "آخر تحديث من منصة المعدات: " + esc(new Date(ds.syncedAt).toLocaleString("ar-SA-u-nu-latn")) : ds && ds.seed ? "لم تُفتح منصة المعدات بعد الربط: تُعرض البيانات الأولية حتى أول فتح لها." : "آخر بيانات مرفوعة يدوياً بتاريخ " + U.dmy(ds && ds.asof)}</p></div>
+      <div class="eqd-sbtn"><a class="btn pri" href="#/go/equipment">فتح منصة المعدات</a></div></div>`;
   }
 
   window.EqDash = { rowsOf, overview, analysis, late, exportLate, sync, syncPanel };
