@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
 import { currentUser, hasPlatform, canEdit, can, json, cors, KEY_PLATFORM } from "../lib/auth.mts";
+import { EQ_SEED } from "../lib/eqseed.mts";
 
 // القاعدة المشتركة للبوابة. القراءة لمن له وصول للمنصة، والكتابة لمن له «تعديل» عليها.
 const KEYS = new Set(Object.keys(KEY_PLATFORM));
@@ -20,6 +21,8 @@ export default async (req: Request) => {
 
   if (req.method === "GET") {
     const value = await store.get(key, { type: "json" });
+    // منصة المعدات: إن لم تُرفع بياناتها بعد تُعرض بياناتها الأولية (17 معدة من ملف TUV AUSTRIA.xlsx) حتى أول مزامنة أو رفع
+    if (value == null && key === "ds_equipment") return json(req, { key, value: EQ_SEED });
     return json(req, { key, value: value ?? null });
   }
   if (req.method === "PUT") {

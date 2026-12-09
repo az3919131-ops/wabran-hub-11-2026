@@ -739,7 +739,7 @@
     const tabs = eqDocs ? [["overview", "الصورة العامة"], ["analysis", "التحليل"], ["late", "المتأخرة", eqLateN], ["docs", "التقارير والتصدير", eqRows ? eqRows.length : null]].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]) : (woAddOk ? [["woadd", "إضافة أوامر عمل"]] : []).concat([["overview", "الصورة العامة"], ["analysis", "التحليل"]]).concat(p.id === "schedule" ? [] : [["late", "المتأخرة", A ? A.W(A.late) : null]]).concat([ ["all", "التقارير والتصدير", A ? A.W(A.rows) : null], ].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]));
     let body = "";
     const needData = `<div class="panel empty"><h3>لم تُرفع بيانات ${esc(p.short)} بعد</h3><p>ارفع ملف Excel أو الصق الجدول من المنصة الأصلية لتظهر هنا اللوحة التحليلية، وتدخل المنصة في تقرير الفرع والمساعد.</p><button class="btn pri" data-go="${link(p.id, "data")}" type="button">تحديث البيانات</button></div>`;
-    const stale = A && U.daysFrom(ds.asof) > 3 ? `<div class="note">آخر بيانات بتاريخ ${U.dmy(ds.asof)} (منذ ${U.days(U.daysFrom(ds.asof))}). ${DS.AUTO[p.id] ? "البوابة تسحب من المنصة الأصلية تلقائياً، والمنصة نفسها لم تُحدّث منذ ذلك التاريخ." : "ارفع آخر نسخة من «تحديث البيانات»."}</div>` : "";
+    const stale = A && !ds.seed && U.daysFrom(ds.asof) > 3 ? `<div class="note">آخر بيانات بتاريخ ${U.dmy(ds.asof)} (منذ ${U.days(U.daysFrom(ds.asof))}). ${DS.AUTO[p.id] ? "البوابة تسحب من المنصة الأصلية تلقائياً، والمنصة نفسها لم تُحدّث منذ ذلك التاريخ." : "ارفع آخر نسخة من «تحديث البيانات»."}</div>` : "";
 
     if (tab === "woadd") body = woAddView();
     else if (tab === "docs") body = A ? `<div id="eqMount"></div>` : needData;

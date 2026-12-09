@@ -196,13 +196,14 @@
         inspNext: { label: "الفحص الدوري القادم", kw: ["الفحص القادم", "الفحص الدوري", "موعد الفحص", "next inspection"], type: "date" },
         inspLast: { label: "آخر فحص", kw: ["آخر فحص", "اخر فحص", "last inspection"], type: "date" },
       },
-      classes: { ready: C("جاهزة · TUV سارية", "done"), soon: C("TUV تنتهي قريباً", "active"), maint: C("فحص / صيانة / انتظار", "pending"), expired: C("TUV منتهية", "problem"), nocert: C("بلا شهادة TUV", "problem"), out: C("خارج الخدمة", "problem") },
+      classes: { ready: C("جاهزة · TUV سارية", "done"), soon: C("TUV تنتهي قريباً", "active"), maint: C("فحص / صيانة / انتظار", "pending"), expired: C("TUV منتهية", "problem"), nocert: C("بلا شهادة TUV", "problem"), out: C("خارج الخدمة", "problem"), unk: C("حالة تشغيلية غير مسجلة", "pending") },
       classify(t, r) {
         const op = String(r.op || "").toLowerCase(), tv = String(t || "").toLowerCase();
         if (/out_of_service|خارج الخدمة|معطل/.test(op)) return "out";
         if (/expired|منتهي/.test(tv) || (r.days != null && r.days < 0)) return "expired";
         if (/no_record|no_certificate|unverified|بلا|لا يوجد|غير مسجل/.test(tv) || (!tv && !r.tuvExp)) return "nocert";
         if (/under_inspection|awaiting|maintenance|صيانة|فحص|انتظار/.test(op)) return "maint";
+        if (!op || /unknown/.test(op)) return "unk";
         if (/expiring|تنتهي|قريب/.test(tv) || (r.days != null && r.days <= 30)) return "soon";
         return "ready";
       },

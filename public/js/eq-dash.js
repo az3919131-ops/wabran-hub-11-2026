@@ -10,7 +10,7 @@
   const { U } = HUB, esc = U.esc;
   const ORIGIN = "https://tuvnajran.netlify.app";
   const SYNC_URL = ORIGIN + "/?login=admin&hubsync=1";
-  const OP = { working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", awaiting_documents: "بانتظار المستندات", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
+  const OP = { unknown: "غير مسجلة", working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", awaiting_documents: "بانتظار المستندات", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
   const AV = { available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
   const TS = { valid: "سارية", expiring_soon: "تنتهي قريباً", expired: "منتهية", no_record: "بلا سجل", no_certificate: "بلا شهادة", unverified: "غير متحقق" };
   const tr = (m, v) => { const k = String(v ?? "").trim(); return m[k.toLowerCase()] || k; };
@@ -24,7 +24,7 @@
     const lt = L(tuvExp), li = L(istExp), ln = L(inspNext);
     const ts = String(r.status || "").toLowerCase();
     const tuvSt = /no_record|no_certificate/.test(ts) || (!tuvExp && !/valid|expir/.test(ts)) ? "none" : lt != null ? (lt < 0 ? "exp" : lt <= 30 ? "soon" : lt <= 90 ? "ok" : "ok90") : /expired/.test(ts) ? "exp" : /expiring/.test(ts) ? "soon" : "ok";
-    const ready = !/out_of_service|under_inspection|awaiting|maintenance/.test(String(r.op || "")) && (lt == null || lt >= 0) && !/blocked/.test(String(r.avail || r.blockers || ""));
+    const ready = /^(working|standby|available)$/i.test(String(r.op || "").trim()) && (lt == null || lt >= 0) && !/blocked/.test(String(r.avail || r.blockers || ""));
     return { ...r, opT: tr(OP, r.op) || "غير معروفة", avT: tr(AV, r.avail), tsT: tr(TS, r.status), typeT: r.type || r.desc || "غير مصنفة", projectT: r.project || "غير محدد", driverT: r.driver || "غير مسندة",
       tuvExp, istExp, inspNext, lt, li, ln, tuvSt, inspOver: (ln != null && ln < 0) || /overdue/.test(String(r.inspStatus || "")), ready, files: d.files || {} };
   }
@@ -62,9 +62,12 @@
     for (let i = 0; i < 12; i++) { const d = new Date(t.getFullYear(), t.getMonth() + i, 1), k = U.iso(d).slice(0, 7); months.push({ l: U.month(d.getMonth()).slice(0, 3) + " " + String(d.getFullYear()).slice(2), a: rows.filter((r) => String(r.tuvExp || "").startsWith(k)).length, b: rows.filter((r) => String(r.inspNext || "").startsWith(k)).length }); }
     const overdueA = rows.filter((r) => r.lt != null && r.lt < 0).length, overdueB = rows.filter((r) => r.ln != null && r.ln < 0).length;
     const top = types[0], unassigned = rows.filter((r) => !r.driver).length;
+    const unk = rows.filter((r) => !r.op || /unknown/i.test(r.op)).length;
+    const seedNote = ds.seed ? `<div class="note">هذه البيانات الأولية المضمّنة في منصة المعدات (ملف «TUV AUSTRIA.xlsx» بتاريخ ${U.dmy(ds.asof)}). لعرض الموقف الحالي بالحالة التشغيلية والسائقين والفحص الدوري: اضغط «مزامنة الآن» أو ارفع تصدير Excel من «تحديث البيانات».</div>` : "";
+    const unkNote = unk ? `<p class="hint" style="margin:-6px 0 12px">${unk} من ${N} معدة حالتها التشغيلية غير مسجلة في منصة المعدات، فلا تُحتسب جاهزة للعمل حتى تُسجل حالتها.</p>` : "";
     const head = `<div class="eqd-head"><div><b>موقف المعدات اليوم</b><p>${N} معدة · جاهزية ${pct(ready, N)}% · ${tExp + iExp} ورقة منتهية · ${insp} فحص متأخر</p></div><span class="hint">آخر بيانات ${U.dmy(ds.asof)}${ds.syncedAt ? " · مزامنة " + esc(new Date(ds.syncedAt).toLocaleString("ar-SA-u-nu-latn")) : ""}</span></div>`;
     const kp = `<div class="eqd-kpis">${tile(N, "إجمالي المعدات", "", link("equipment", "docs"))}${tile(ready, "جاهزة للعمل", "ok")}${tile(pct(ready, N) + "%", "نسبة الجاهزية", pct(ready, N) >= 80 ? "ok" : pct(ready, N) >= 55 ? "warn" : "bad")}${tile(tExp, "TUV منتهية", "bad", link("equipment", "late"))}${tile(tSoon, "TUV خلال 30 يوماً", "warn")}${tile(tNone, "بلا شهادة TUV", "bad")}${tile(iExp, "استمارة منتهية", "bad", link("equipment", "late"))}${tile(insp, "فحص دوري متأخر", "bad", link("equipment", "late"))}${tile(oos, "خارج الخدمة", "bad")}</div>`;
-    return head + kp + `<div class="eqd-grid">
+    return seedNote + head + kp + unkNote + `<div class="eqd-grid">
       ${card("حالة شهادات TUV", `${pct(N - tExp - tNone, N)}% من المعدات بشهادة سارية؛ ${tExp} منتهية و${tNone} بلا سجل${tSoon ? " و" + tSoon + " تنتهي خلال 30 يوماً" : ""}.`, bars(tuvItems))}
       ${card("المعدات حسب النوع", top ? `أكثر الأنواع «${esc(top.l)}» بعدد ${top.v} من ${N} (${pct(top.v, N)}%).` : "—", donut(types, "معدة"))}
       ${card("الحالة التشغيلية", ops.length ? `${ops.map((o) => `${esc(o.l)} ${o.v}`).join(" · ")}.` : "—", donut(ops.map((o) => ({ ...o, c: /خارج|محجوب/.test(o.l) ? "#C62B22" : /فحص|انتظار|صيانة/.test(o.l) ? "#F37021" : /تعمل/.test(o.l) ? "#0E8A5F" : undefined })), "حالة"))}

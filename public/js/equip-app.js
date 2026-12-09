@@ -17,7 +17,7 @@
   const daysTo = (d) => (d ? Math.round((pISO(d) - today()) / DAY) : null);
 
   // ترجمة رموز منصة المعدات
-  const OP = { working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
+  const OP = { unknown: "غير مسجلة", working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
   const AV = { available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
   const TS = { valid: "سارية", expiring_soon: "تنتهي قريباً", expired: "منتهية", no_record: "بلا سجل", no_certificate: "بلا شهادة", unverified: "غير متحقق" };
   const LC = { fresh: "موقع محدّث", stale: "موقع قديم", none: "بلا موقع", unknown: "غير معروف" };
