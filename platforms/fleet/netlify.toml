@@ -31,7 +31,8 @@
   for = "/*"
   [headers.values]
     X-Content-Type-Options = "nosniff"
-    X-Frame-Options = "SAMEORIGIN"
+    # Allow this app to be embedded (iframe tab) only by itself and the Najran hub. Add other platform origins here to link them.
+    Content-Security-Policy = "frame-ancestors 'self' https://wabran-najran-hub.netlify.app"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(self)"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
