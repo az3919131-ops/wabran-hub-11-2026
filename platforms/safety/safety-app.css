@@ -99,3 +99,10 @@
 .sa-deckb{background:#F37021!important;color:#fff!important;border-color:#F37021!important}
 @media (max-width:1100px){.sa-dash{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-dtot{grid-column:1/-1;flex-direction:row;align-items:baseline;gap:10px}}
 @media (max-width:560px){.sa-dash{grid-template-columns:1fr}}
+/* سجل المعدات وأوراقها */
+.eq-dash{grid-template-columns:150px repeat(3,minmax(0,1fr))}
+.eq-ops{gap:6px 8px}.eq-ops button{gap:6px}
+.eq-exp{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:8px}.eq-exp input{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--panel);color:var(--text);font:inherit}
+.eq-t td.eq-w{white-space:normal;min-width:120px}
+.sa-t.fit.eq-t td:nth-child(14){white-space:nowrap;min-width:0;max-width:none}
+@media (max-width:1100px){.eq-dash{grid-template-columns:repeat(2,minmax(0,1fr))}}

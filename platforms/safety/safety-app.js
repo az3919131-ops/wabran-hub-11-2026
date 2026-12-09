@@ -66,6 +66,105 @@
     return { list: out, skipped, sheet: wb.SheetNames[0] };
   }
 
+
+  /* ---------- مستند العرض التقديمي المشترك (بطاقات السلامة والمعدات) ---------- */
+  const DECK_CSS = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0A1622;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;color:#1E293B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .stage{position:fixed;inset:0 0 56px;display:grid;place-items:center;overflow:hidden}.sl{position:absolute;width:1280px;height:720px;background:#fff;overflow:hidden;display:none;box-shadow:0 30px 80px rgba(0,0,0,.45)}.sl.on{display:block}
+        .hd{height:86px;background:#0F2537;display:flex;align-items:center;justify-content:space-between;padding:0 40px;border-bottom:4px solid #F37021}
+        .brand,.brand2{display:flex;align-items:center;gap:14px;color:#F7F3EE}.lg{width:58px;height:52px;border-radius:10px;background:#fff;display:grid;place-items:center;padding:5px}.lg img{max-width:100%;max-height:100%}
+        .bt{display:flex;flex-direction:column;line-height:1.3}.bt b{font-size:18px}.bt small{font-size:12.5px;color:#C89B6E}.brand2{direction:rtl;padding-inline-start:16px;border-inline-start:1px solid rgba(247,243,238,.25)}
+        .bd{position:absolute;inset:86px 0 44px;padding:26px 44px}.ft{position:absolute;inset:auto 0 0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;background:#F7F3EE;border-top:1px solid #E6DCCD;font-size:13px;color:#475569}.ft b{direction:ltr;color:#0F2537}.pg{direction:ltr;font-variant-numeric:tabular-nums}
+        h2{margin:0;font-size:30px;color:#0F2537}.lead{font-size:17px;color:#475569;margin:6px 0 18px}
+        .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kp div{border-radius:14px;padding:16px 20px;background:#F7F3EE;border-inline-start:6px solid #0F2537}.kp b{display:block;font-size:40px;line-height:1.1;color:#0F2537}.kp span{font-size:14px;color:#475569}
+        .kp .bad{border-color:#C62B22}.kp .bad b{color:#C62B22}.kp .warn{border-color:#F37021}.kp .warn b{color:#D95E16}.kp .none{border-color:#94A3B8}
+        .two{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-top:18px}.box{border:1px solid #E2E8F0;border-radius:14px;padding:14px 18px}.box h3{margin:0 0 10px;font-size:17px;color:#0F2537}
+        .row{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;margin:9px 0}.rl{font-weight:600}.bar{display:flex;height:26px;border-radius:7px;overflow:hidden;background:#EEF2F6}.bar i{display:grid;place-items:center;color:#fff;font-style:normal;font-size:12.5px;font-weight:700;min-width:22px}
+        i.bad{background:#C62B22}i.warn{background:#F37021}i.ok{background:#0E8A5F}i.none{background:#94A3B8}.lg2{font-size:12.5px;color:#475569;margin:10px 0 0}.lg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 10px 0 4px;vertical-align:middle}
+        table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid #EEF2F6}.hb{display:block;height:10px;background:#EEF2F6;border-radius:5px;overflow:hidden;min-width:120px}.hb i{display:block;height:100%;background:#C89B6E}.nm{font-weight:700;text-align:center}.r{color:#C62B22;font-weight:600;font-size:12.5px}
+        .who{display:flex;align-items:center;gap:18px;padding-bottom:16px;border-bottom:2px solid #F7F3EE}.av{width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,#0F2537,#1A3550);color:#F7F3EE;display:grid;place-items:center;font-size:26px;font-weight:700;border:3px solid #C89B6E;flex:none}
+        .wn{flex:1;min-width:0}.wn h2{font-size:32px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wn p{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:#64748B}.wn p b{color:#1E293B;margin-inline-start:6px}
+        .pl{font-style:normal;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:600;white-space:nowrap}.pl.big{font-size:16px;padding:8px 18px}.pl.bad{background:#FDE4E2;color:#B42318}.pl.warn{background:#FEF0D6;color:#A15C00}.pl.ok{background:#D9F5EA;color:#057A55}.pl.none{background:#EEF2F6;color:#64748B}
+        .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px}.tile{border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border-top:5px solid #94A3B8}.tile.bad{border-top-color:#C62B22}.tile.warn{border-top-color:#F37021}.tile.ok{border-top-color:#0E8A5F}
+        .tl{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;font-size:16px;color:#0F2537}.dot{width:10px;height:10px;border-radius:50%;background:#94A3B8}.bad .dot{background:#C62B22}.warn .dot{background:#F37021}.ok .dot{background:#0E8A5F}
+        .im{height:236px;margin:0 12px;border-radius:10px;background:#F7F3EE;display:grid;place-items:center;overflow:hidden}.im img{max-width:100%;max-height:100%;object-fit:contain}.ph{color:#94A3B8;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px}.ph small{font-size:12px}
+        .tf{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:10px 14px 12px}.tf span{display:flex;flex-direction:column;font-size:12px;color:#64748B}.tf b{font-size:17px;color:#1E293B}
+        .rm{margin:14px 0 0;padding:9px 14px;border-radius:10px;background:#FEF6EE;color:#7C4A1E;font-size:14px}
+        .cover{background:#0F2537;color:#F7F3EE}.cv-bg{position:absolute;inset:0;opacity:.95}.cv-bg svg{width:100%;height:100%}.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,37,55,.15),rgba(15,37,55,.92) 62%)}
+        .cv{position:absolute;inset:0;z-index:2;padding:46px 60px;display:flex;flex-direction:column;align-items:flex-start}.cv-top{display:flex;gap:24px;align-items:center;margin-bottom:auto}.kick{color:#F37021;font-weight:600;font-size:18px;margin:0 0 8px}
+        .cover h1{font-size:58px;line-height:1.15;margin:0;color:#fff}.cv-f{font-size:18px;color:#C89B6E;margin:14px 0 22px;max-width:760px}.cv-k{display:flex;gap:12px;flex-wrap:wrap}.cv-k span{background:rgba(247,243,238,.08);border:1px solid rgba(247,243,238,.18);border-radius:14px;padding:10px 18px;font-size:14px;color:#D7DEE6;display:flex;flex-direction:column}.cv-k b{font-size:28px;color:#fff;line-height:1.2}
+        .cv-by{margin:26px 0 0;font-size:14px;color:#9DB0C3}.cv-by b{direction:ltr;display:inline-block;color:#F7F3EE}
+        .endc{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.endc ul{font-size:20px;line-height:2;text-align:right;margin:14px 0}.endc b{color:#C62B22}.sig{direction:ltr;font-weight:700;font-size:18px;color:#0F2537;border-top:3px solid #F37021;padding-top:12px}
+        .ctl{position:fixed;inset:auto 0 0;height:56px;display:flex;align-items:center;justify-content:center;gap:8px;background:#0F2537;color:#F7F3EE;font-size:14px}.ctl button{background:#1A3550;color:#F7F3EE;border:1px solid #2B4A6B;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}.ctl button:hover{border-color:#F37021}.ctl .pri{background:#F37021;border-color:#F37021}.ctl span{min-width:80px;text-align:center;font-variant-numeric:tabular-nums}
+        @media print{.ctl{display:none}.stage{position:static;display:block}.sl{position:relative;display:block!important;transform:none!important;box-shadow:none;break-after:page;page-break-after:always}html,body{background:#fff;height:auto}}`;
+  const DECK_JS = `(function(){var s=[].slice.call(document.querySelectorAll('.sl')),i=0,c=document.getElementById('cn');
+        function fit(){var k=Math.min(innerWidth/1300,(innerHeight-70)/740);s.forEach(function(x){x.style.transform='scale('+k+')'})}
+        function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(x,j){x.classList.toggle('on',j===i)});c.textContent=(i+1)+' / '+s.length}
+        document.getElementById('nx').onclick=function(){go(i+1)};document.getElementById('pv').onclick=function(){go(i-1)};
+        document.getElementById('fs').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
+        document.getElementById('pr').onclick=function(){print()};
+        document.getElementById('px').onclick=function(){try{opener[HOOK]();alert('يجري تنزيل ملف PowerPoint من صفحة المنصة.')}catch(e){alert('افتح العرض من منصة بطاقات السلامة ثم أعد المحاولة.')}};
+        addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key===' '||e.key==='PageDown')go(i+1);else if(e.key==='ArrowRight'||e.key==='PageUp')go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(s.length-1)});
+        addEventListener('resize',fit);fit();go(0)})()`;
+  function deckDoc(title, body, extraCss, hook) {
+    return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
+      <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>${DECK_CSS}${extraCss || ""}</style></head>
+      <body><main class="stage">${body}</main>
+      <nav class="ctl"><button id="pv" type="button">→ السابق</button><span id="cn"></span><button id="nx" type="button">التالي ←</button><button id="fs" type="button">ملء الشاشة</button><button id="pr" class="pri" type="button">طباعة / حفظ PDF</button><button id="px" type="button">تصدير PowerPoint</button></nav>
+      <script>var HOOK=${JSON.stringify(hook || "__saPptx")};${DECK_JS}<\/script></body></html>`;
+  }
+
+  /* ---------- أدوات PowerPoint المشتركة: الهوية (الشعار والرأس والتذييل) والغلاف وتحويل الصور ---------- */
+  const k_toData = (u) => fetch(u).then((r) => r.blob()).then((b) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }));
+  const k_dims = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth || 4, i.naturalHeight || 3]); i.onerror = () => res([4, 3]); i.src = src; });
+  function k_scene() {
+    if (!window.NJ) return Promise.resolve(null);
+    return new Promise((res) => {
+      const svg = NJ.scene("pptk").replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" ');
+      const i = new Image(), u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      i.onload = () => { const c = document.createElement("canvas"); c.width = 1600; c.height = 900; c.getContext("2d").drawImage(i, 0, 0, 1600, 900); URL.revokeObjectURL(u); try { res(c.toDataURL("image/jpeg", 0.88)); } catch (e) { res(null); } };
+      i.onerror = () => res(null); i.src = u;
+    });
+  }
+  async function pptKit(o) {
+    let logo = null; try { logo = await k_toData(o.logo); } catch (e) {}
+    const scene = await k_scene(), date = dmy(iso(today()));
+    const C = { navy: "0F2537", orange: "F37021", sand: "C89B6E", clay: "F7F3EE", red: "C62B22", amber: "D95E16", green: "0E8A5F", gray: "94A3B8", ink: "1E293B", mut: "64748B", line: "E2E8F0" };
+    const F = "Tahoma", R = { fontFace: F, rtlMode: true, align: "right" };
+    const pp = new PptxGenJS(); pp.layout = "LAYOUT_WIDE"; pp.rtlMode = true; pp.title = o.title; pp.author = "Project manager Eng Ahmed Zahran"; pp.company = "شركة ناصر مانع الوبران وشركاه";
+    const W = 13.333, Hh = 7.5;
+    const brand = (sl) => {
+      if (logo) { sl.addShape(pp.ShapeType.roundRect, { x: 12.3, y: 0.13, w: 0.74, h: 0.66, fill: { color: "FFFFFF" }, rectRadius: 0.08, line: { color: "FFFFFF" } }); sl.addImage({ data: logo, x: 12.36, y: 0.18, w: 0.62, h: 0.56, sizing: { type: "contain", w: 0.62, h: 0.56 } }); }
+      sl.addText([{ text: "شركة ناصر مانع الوبران وشركاه", options: { fontSize: 15, bold: true, color: C.clay, breakLine: true } }, { text: "مقاول مشاريع قطاع الطاقة · فرع نجران", options: { fontSize: 10, color: C.sand } }], { ...R, x: 6.6, y: 0.12, w: 5.55, h: 0.68, valign: "middle" });
+      sl.addShape(pp.ShapeType.rect, { x: 0.45, y: 0.28, w: 0.07, h: 0.38, fill: { color: C.orange }, line: { color: C.orange } });
+      sl.addText([{ text: "السعودية للطاقة", options: { fontSize: 14, bold: true, color: C.clay, breakLine: true } }, { text: "مشاريع منطقة نجران", options: { fontSize: 10, color: C.sand } }], { ...R, align: "left", x: 0.6, y: 0.12, w: 3.2, h: 0.68, valign: "middle" });
+    };
+    let no = 0;
+    const frame = () => {
+      const sl = pp.addSlide(); no++; sl.background = { color: "FFFFFF" };
+      sl.addShape(pp.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.92, fill: { color: C.navy }, line: { color: C.navy } });
+      sl.addShape(pp.ShapeType.rect, { x: 0, y: 0.92, w: W, h: 0.05, fill: { color: C.orange }, line: { color: C.orange } });
+      brand(sl);
+      sl.addShape(pp.ShapeType.rect, { x: 0, y: Hh - 0.45, w: W, h: 0.45, fill: { color: C.clay }, line: { color: "E6DCCD" } });
+      sl.addText(o.footer + " · " + date, { ...R, x: 7.6, y: Hh - 0.45, w: 5.3, h: 0.45, fontSize: 10, color: C.mut, valign: "middle" });
+      sl.addText("Project manager  Eng  Ahmed Zahran", { fontFace: F, x: 3.9, y: Hh - 0.45, w: 4.9, h: 0.45, fontSize: 11, bold: true, color: C.navy, align: "center", valign: "middle" });
+      sl.addText(no + " / " + o.total, { fontFace: F, x: 0.4, y: Hh - 0.45, w: 1.5, h: 0.45, fontSize: 10, color: C.mut, align: "left", valign: "middle" });
+      return sl;
+    };
+    const cover = (c) => {
+      const sl = pp.addSlide(); no++; sl.background = { color: C.navy };
+      if (scene) sl.addImage({ data: scene, x: 0, y: 0, w: W, h: Hh });
+      sl.addShape(pp.ShapeType.rect, { x: 4.6, y: 0, w: W - 4.6, h: Hh, fill: { color: C.navy, transparency: 12 }, line: { color: C.navy, transparency: 100 } });
+      brand(sl);
+      sl.addText(c.kick, { ...R, x: 5, y: 2.05, w: 7.9, h: 0.45, fontSize: 16, bold: true, color: C.orange });
+      sl.addText(c.title, { ...R, x: 5, y: 2.5, w: 7.9, h: 1.5, fontSize: 40, bold: true, color: "FFFFFF", valign: "top" });
+      sl.addText(c.sub, { ...R, x: 5, y: 4.0, w: 7.9, h: 0.5, fontSize: 14, color: C.sand });
+      c.kpis.forEach(([v, l], i) => { const x = 12.9 - (i + 1) * 1.98; sl.addShape(pp.ShapeType.roundRect, { x, y: 4.7, w: 1.85, h: 1.0, fill: { color: "FFFFFF", transparency: 90 }, line: { color: "FFFFFF", transparency: 75 }, rectRadius: 0.1 });
+        sl.addText([{ text: String(v), options: { fontSize: i === 3 ? 17 : 24, bold: true, color: "FFFFFF", breakLine: true } }, { text: l, options: { fontSize: 10, color: "D7DEE6" } }], { ...R, x: x + 0.08, y: 4.72, w: 1.69, h: 0.96, valign: "middle" }); });
+      sl.addText([{ text: "إعداد: ", options: { color: "9DB0C3" } }, { text: "Project manager  Eng  Ahmed Zahran", options: { color: C.clay, bold: true } }], { ...R, x: 5, y: 6.3, w: 7.9, h: 0.4, fontSize: 12 });
+    };
+    const img = async (u) => { try { const d = await k_toData(u); return { d, wh: await k_dims(d) }; } catch (e) { return null; } };
+    return { pp, C, R, F, frame, cover, img };
+  }
   function mount(el, opt) {
     const api = opt.api;
     const H = () => (opt.headers ? opt.headers() : {});
@@ -488,48 +587,7 @@
           ${totS ? `<li>جدولة تجديد <b>${totS}</b> بطاقة تنتهي خلال 30 يوماً.</li>` : ""}
           ${miss ? `<li>استكمال <b>${miss}</b> صورة بطاقة ناقصة في منصة بطاقات السلامة.</li>` : "<li>كل صور البطاقات مكتملة.</li>"}
         </ul><p class="sig">Project manager &nbsp;Eng &nbsp;Ahmed Zahran</p></div>`);
-      const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0A1622;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;color:#1E293B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-        .stage{position:fixed;inset:0 0 56px;display:grid;place-items:center;overflow:hidden}.sl{position:absolute;width:1280px;height:720px;background:#fff;overflow:hidden;display:none;box-shadow:0 30px 80px rgba(0,0,0,.45)}.sl.on{display:block}
-        .hd{height:86px;background:#0F2537;display:flex;align-items:center;justify-content:space-between;padding:0 40px;border-bottom:4px solid #F37021}
-        .brand,.brand2{display:flex;align-items:center;gap:14px;color:#F7F3EE}.lg{width:58px;height:52px;border-radius:10px;background:#fff;display:grid;place-items:center;padding:5px}.lg img{max-width:100%;max-height:100%}
-        .bt{display:flex;flex-direction:column;line-height:1.3}.bt b{font-size:18px}.bt small{font-size:12.5px;color:#C89B6E}.brand2{direction:rtl;padding-inline-start:16px;border-inline-start:1px solid rgba(247,243,238,.25)}
-        .bd{position:absolute;inset:86px 0 44px;padding:26px 44px}.ft{position:absolute;inset:auto 0 0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;background:#F7F3EE;border-top:1px solid #E6DCCD;font-size:13px;color:#475569}.ft b{direction:ltr;color:#0F2537}.pg{direction:ltr;font-variant-numeric:tabular-nums}
-        h2{margin:0;font-size:30px;color:#0F2537}.lead{font-size:17px;color:#475569;margin:6px 0 18px}
-        .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kp div{border-radius:14px;padding:16px 20px;background:#F7F3EE;border-inline-start:6px solid #0F2537}.kp b{display:block;font-size:40px;line-height:1.1;color:#0F2537}.kp span{font-size:14px;color:#475569}
-        .kp .bad{border-color:#C62B22}.kp .bad b{color:#C62B22}.kp .warn{border-color:#F37021}.kp .warn b{color:#D95E16}.kp .none{border-color:#94A3B8}
-        .two{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-top:18px}.box{border:1px solid #E2E8F0;border-radius:14px;padding:14px 18px}.box h3{margin:0 0 10px;font-size:17px;color:#0F2537}
-        .row{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;margin:9px 0}.rl{font-weight:600}.bar{display:flex;height:26px;border-radius:7px;overflow:hidden;background:#EEF2F6}.bar i{display:grid;place-items:center;color:#fff;font-style:normal;font-size:12.5px;font-weight:700;min-width:22px}
-        i.bad{background:#C62B22}i.warn{background:#F37021}i.ok{background:#0E8A5F}i.none{background:#94A3B8}.lg2{font-size:12.5px;color:#475569;margin:10px 0 0}.lg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 10px 0 4px;vertical-align:middle}
-        table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid #EEF2F6}.hb{display:block;height:10px;background:#EEF2F6;border-radius:5px;overflow:hidden;min-width:120px}.hb i{display:block;height:100%;background:#C89B6E}.nm{font-weight:700;text-align:center}.r{color:#C62B22;font-weight:600;font-size:12.5px}
-        .who{display:flex;align-items:center;gap:18px;padding-bottom:16px;border-bottom:2px solid #F7F3EE}.av{width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,#0F2537,#1A3550);color:#F7F3EE;display:grid;place-items:center;font-size:26px;font-weight:700;border:3px solid #C89B6E;flex:none}
-        .wn{flex:1;min-width:0}.wn h2{font-size:32px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wn p{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:#64748B}.wn p b{color:#1E293B;margin-inline-start:6px}
-        .pl{font-style:normal;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:600;white-space:nowrap}.pl.big{font-size:16px;padding:8px 18px}.pl.bad{background:#FDE4E2;color:#B42318}.pl.warn{background:#FEF0D6;color:#A15C00}.pl.ok{background:#D9F5EA;color:#057A55}.pl.none{background:#EEF2F6;color:#64748B}
-        .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px}.tile{border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border-top:5px solid #94A3B8}.tile.bad{border-top-color:#C62B22}.tile.warn{border-top-color:#F37021}.tile.ok{border-top-color:#0E8A5F}
-        .tl{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;font-size:16px;color:#0F2537}.dot{width:10px;height:10px;border-radius:50%;background:#94A3B8}.bad .dot{background:#C62B22}.warn .dot{background:#F37021}.ok .dot{background:#0E8A5F}
-        .im{height:236px;margin:0 12px;border-radius:10px;background:#F7F3EE;display:grid;place-items:center;overflow:hidden}.im img{max-width:100%;max-height:100%;object-fit:contain}.ph{color:#94A3B8;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px}.ph small{font-size:12px}
-        .tf{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:10px 14px 12px}.tf span{display:flex;flex-direction:column;font-size:12px;color:#64748B}.tf b{font-size:17px;color:#1E293B}
-        .rm{margin:14px 0 0;padding:9px 14px;border-radius:10px;background:#FEF6EE;color:#7C4A1E;font-size:14px}
-        .cover{background:#0F2537;color:#F7F3EE}.cv-bg{position:absolute;inset:0;opacity:.95}.cv-bg svg{width:100%;height:100%}.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,37,55,.15),rgba(15,37,55,.92) 62%)}
-        .cv{position:absolute;inset:0;z-index:2;padding:46px 60px;display:flex;flex-direction:column;align-items:flex-start}.cv-top{display:flex;gap:24px;align-items:center;margin-bottom:auto}.kick{color:#F37021;font-weight:600;font-size:18px;margin:0 0 8px}
-        .cover h1{font-size:58px;line-height:1.15;margin:0;color:#fff}.cv-f{font-size:18px;color:#C89B6E;margin:14px 0 22px;max-width:760px}.cv-k{display:flex;gap:12px;flex-wrap:wrap}.cv-k span{background:rgba(247,243,238,.08);border:1px solid rgba(247,243,238,.18);border-radius:14px;padding:10px 18px;font-size:14px;color:#D7DEE6;display:flex;flex-direction:column}.cv-k b{font-size:28px;color:#fff;line-height:1.2}
-        .cv-by{margin:26px 0 0;font-size:14px;color:#9DB0C3}.cv-by b{direction:ltr;display:inline-block;color:#F7F3EE}
-        .endc{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.endc ul{font-size:20px;line-height:2;text-align:right;margin:14px 0}.endc b{color:#C62B22}.sig{direction:ltr;font-weight:700;font-size:18px;color:#0F2537;border-top:3px solid #F37021;padding-top:12px}
-        .ctl{position:fixed;inset:auto 0 0;height:56px;display:flex;align-items:center;justify-content:center;gap:8px;background:#0F2537;color:#F7F3EE;font-size:14px}.ctl button{background:#1A3550;color:#F7F3EE;border:1px solid #2B4A6B;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}.ctl button:hover{border-color:#F37021}.ctl .pri{background:#F37021;border-color:#F37021}.ctl span{min-width:80px;text-align:center;font-variant-numeric:tabular-nums}
-        @media print{.ctl{display:none}.stage{position:static;display:block}.sl{position:relative;display:block!important;transform:none!important;box-shadow:none;break-after:page;page-break-after:always}html,body{background:#fff;height:auto}}`;
-      const js = `(function(){var s=[].slice.call(document.querySelectorAll('.sl')),i=0,c=document.getElementById('cn');
-        function fit(){var k=Math.min(innerWidth/1300,(innerHeight-70)/740);s.forEach(function(x){x.style.transform='scale('+k+')'})}
-        function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(x,j){x.classList.toggle('on',j===i)});c.textContent=(i+1)+' / '+s.length}
-        document.getElementById('nx').onclick=function(){go(i+1)};document.getElementById('pv').onclick=function(){go(i-1)};
-        document.getElementById('fs').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
-        document.getElementById('pr').onclick=function(){print()};
-        document.getElementById('px').onclick=function(){try{opener.__saPptx();alert('يجري تنزيل ملف PowerPoint من صفحة المنصة.')}catch(e){alert('افتح العرض من منصة بطاقات السلامة ثم أعد المحاولة.')}};
-        addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key===' '||e.key==='PageDown')go(i+1);else if(e.key==='ArrowRight'||e.key==='PageUp')go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(s.length-1)});
-        addEventListener('resize',fit);fit();go(0)})()`;
-      return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير بطاقات السلامة · ${date}</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>${css}</style></head>
-        <body><main class="stage">${cover}${summary}${slides}${close}</main>
-        <nav class="ctl"><button id="pv" type="button">→ السابق</button><span id="cn"></span><button id="nx" type="button">التالي ←</button><button id="fs" type="button">ملء الشاشة</button><button id="pr" class="pri" type="button">طباعة / حفظ PDF</button><button id="px" type="button">تصدير PowerPoint</button></nav>
-        <script>${js}<\/script></body></html>`;
+      return deckDoc("تقرير بطاقات السلامة · " + date, cover + summary + slides + close, "", "__saPptx");
     }
 
     /* ---------- تصدير العرض التقديمي PowerPoint (PPTX قابل للتعديل): نفس الشرائح — غلاف، ملخص بمخططات، شريحة لكل عامل، ختام ---------- */
@@ -753,5 +811,5 @@
     return { reload: load };
   }
 
-  window.SafetyApp = { mount, enrich, ST };
+  window.SafetyApp = { mount, enrich, ST, deckDoc, pptKit };
 })();
