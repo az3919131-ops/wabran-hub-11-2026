@@ -9,8 +9,7 @@ const ROUTES = ['/', '/equipment', '/equipment/new', '/locations', '/drivers', '
   for (const [w, h] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
     const page = await ctx.newPage();
-    await page.goto(BASE, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'دخول' }).click();
+    await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
     await page.waitForSelector('h1');
     const problems = [];
     for (const r of ROUTES) {

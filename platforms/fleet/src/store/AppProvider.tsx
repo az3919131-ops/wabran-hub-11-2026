@@ -7,6 +7,7 @@ import { buildAlerts, type Alert } from '../lib/alerts';
 import { uid, nowIso } from '../lib/id';
 import { can as canRole, type Capability } from '../lib/permissions';
 import { OVERRIDE_ROLES, buildViews, computeKpis, evaluateTransition, type EquipmentView, type FleetKpis, type FlagCode } from '../lib/readiness';
+import { LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_NAME, verifyLocalAdmin } from '../lib/localAuth';
 import { resolveSettings, SETTINGS_KEY, type FleetSettings } from '../lib/settings';
 
 export interface AppUser {
@@ -39,6 +40,7 @@ interface Ctx {
   signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
   localLogin: (name: string, role: Role, driverId?: string | null) => void;
+  localAdminLogin: (email: string, password: string) => Promise<boolean>;
   reload: () => Promise<void>;
   save: <T extends TableName>(table: T, row: Partial<TableMap[T]> & { id?: string }, opts?: { source?: string; audit?: string }) => Promise<TableMap[T]>;
   remove: (table: TableName, id: string) => Promise<void>;
@@ -132,6 +134,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setDb(emptyDb());
   }, [mode]);
+
+  const localAdminLogin = useCallback(async (email: string, password: string) => {
+    if (!(await verifyLocalAdmin(email, password))) return false;
+    const u: AppUser = { id: 'local-admin', email: LOCAL_ADMIN_EMAIL, name: LOCAL_ADMIN_NAME, role: 'admin', driver_id: null };
+    try {
+      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
+    } catch {
+      /* ignore */
+    }
+    setUser(u);
+    return true;
+  }, []);
 
   const localLogin = useCallback((name: string, role: Role, driverId?: string | null) => {
     const u: AppUser = { id: 'local-' + role, email: `${role}@local`, name, role, driver_id: driverId ?? null };
@@ -333,6 +347,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signIn,
     signOut,
     localLogin,
+    localAdminLogin,
     reload,
     save,
     remove,

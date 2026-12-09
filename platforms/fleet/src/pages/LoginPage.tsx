@@ -9,7 +9,7 @@ import { useApp } from '../store/AppProvider';
 
 export default function LoginPage() {
   const { tr, lang, setLang } = useLang();
-  const { mode, signIn, localLogin } = useApp();
+  const { mode, signIn, localLogin, localAdminLogin } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -46,24 +46,45 @@ export default function LoginPage() {
               <p className="text-center text-[11px] text-slate-500">{tr('الحسابات يُنشئها مدير النظام — لا يوجد تسجيل ذاتي.', 'Accounts are created by the administrator — there is no self-registration.')}</p>
             </form>
           ) : (
-            <form
-              className="space-y-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                localLogin(name.trim() || ROLE[role][lang], role);
-              }}
-            >
-              <Notice tone="yellow" title={tr('وضع محلي (بدون قاعدة بيانات مشتركة)', 'Local mode (no shared database)')}>
-                {tr('لم يتم ربط Supabase بعد. التطبيق يعمل بكامل وظائفه داخل هذا المتصفح فقط، وصلاحيات الدور هنا للتجربة والتدريب وليست حماية حقيقية. للإنتاج اربط Supabase Auth.', 'Supabase is not connected yet. The app is fully functional inside this browser only; roles here are for training and are NOT real access control. Connect Supabase Auth for production.')}
-              </Notice>
-              <Field label={tr('الاسم', 'Name')}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('اسم المستخدم', 'User name')} /></Field>
-              <Field label={tr('الدور', 'Role')}>
-                <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                  {ROLES.map((r) => <option key={r} value={r}>{ROLE[r][lang]}</option>)}
-                </Select>
-              </Field>
-              <Button type="submit" className="w-full" size="lg">{tr('دخول', 'Enter')}</Button>
-            </form>
+            <div className="space-y-4">
+              <form
+                className="space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setBusy(true);
+                  setErr(null);
+                  const ok = await localAdminLogin(email, password);
+                  if (!ok) setErr(tr('البريد أو كلمة المرور غير صحيحة', 'Incorrect e-mail or password'));
+                  setBusy(false);
+                }}
+              >
+                <Field label={tr('البريد الإلكتروني', 'Email')}><Input type="text" inputMode="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" /></Field>
+                <Field label={tr('كلمة المرور', 'Password')}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" /></Field>
+                {err && <Notice tone="red">{err}</Notice>}
+                <Button type="submit" loading={busy} className="w-full" size="lg">{tr('تسجيل الدخول', 'Sign in')}</Button>
+              </form>
+              <details className="rounded-lg border border-slate-200 p-3 text-sm">
+                <summary className="cursor-pointer font-bold">{tr('وضع التجربة والتدريب (بدون كلمة مرور)', 'Training mode (no password)')}</summary>
+                <form
+                  className="mt-3 space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    localLogin(name.trim() || ROLE[role][lang], role);
+                  }}
+                >
+                  <Notice tone="yellow" title={tr('وضع محلي (بدون قاعدة بيانات مشتركة)', 'Local mode (no shared database)')}>
+                    {tr('لم يتم ربط Supabase بعد. البيانات داخل هذا المتصفح فقط، والأدوار هنا للتدريب وليست حماية حقيقية.', 'Supabase is not connected yet. Data lives only in this browser; roles here are for training, not real access control.')}
+                  </Notice>
+                  <Field label={tr('الاسم', 'Name')}><Input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('اسم المستخدم', 'User name')} /></Field>
+                  <Field label={tr('الدور', 'Role')}>
+                    <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                      {ROLES.map((r) => <option key={r} value={r}>{ROLE[r][lang]}</option>)}
+                    </Select>
+                  </Field>
+                  <Button type="submit" variant="outline" className="w-full">{tr('دخول تجريبي', 'Enter (training)')}</Button>
+                </form>
+              </details>
+            </div>
           )}
           <div className="mt-4 text-center"><button className="text-xs font-bold text-brand underline" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>{lang === 'ar' ? 'English' : 'عربي'}</button></div>
         </div>

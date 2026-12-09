@@ -13,9 +13,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|fonts\.g|Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
 
-  await page.goto(BASE, { waitUntil: 'networkidle' });
-  ok('login page shows local-mode notice', await page.locator('text=وضع محلي').first().isVisible());
-  await page.getByRole('button', { name: 'دخول' }).click();
+  await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
   await page.waitForSelector('h1:has-text("Executive Fleet Dashboard")');
 
   // KPI values from the 17-row seed
