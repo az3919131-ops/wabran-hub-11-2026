@@ -5,6 +5,7 @@
 */
 (function () {
   "use strict";
+  const SELF = (document.currentScript && document.currentScript.src) || location.href;
   const DAY = 864e5;
   const MON = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
   const ST = { expired: "منتهية", week: "تنتهي خلال 7 أيام", soon: "تنتهي خلال 30 يوماً", valid: "سارية" };
@@ -270,7 +271,7 @@
             <label>الإقامة / TUV / سكيكو${sel("saCt", f.ct, [["", "الكل"]].concat(Object.entries(CTF)))}</label>
           </div>
           <div class="sa-actions"><span class="sa-mut">${esc(describe())} — <b>${list.length}</b> بطاقة</span>
-            <span class="sa-btns">${canExport ? '<button class="btn pri" type="button" data-exp="xlsx">تصدير Excel</button><button class="btn" type="button" data-exp="csv">تصدير CSV</button><button class="btn" type="button" data-exp="print">طباعة / PDF</button><button class="btn sa-deckb" type="button" data-deck>عرض تقديمي</button>' : '<span class="sa-mut">التصدير غير متاح لصلاحيتك</span>'}<button class="btn" type="button" data-fit aria-pressed="${S.fit}">${S.fit ? "عرض الأعمدة كاملة" : "ملاءمة الأعمدة للصفحة"}</button><button class="btn" type="button" data-reset>مسح الفلاتر</button></span></div>
+            <span class="sa-btns">${canExport ? '<button class="btn pri" type="button" data-exp="xlsx">تصدير Excel</button><button class="btn" type="button" data-exp="csv">تصدير CSV</button><button class="btn" type="button" data-exp="print">طباعة / PDF</button><button class="btn sa-deckb" type="button" data-deck>عرض تقديمي</button><button class="btn" type="button" data-pptx>تصدير PowerPoint</button>' : '<span class="sa-mut">التصدير غير متاح لصلاحيتك</span>'}<button class="btn" type="button" data-fit aria-pressed="${S.fit}">${S.fit ? "عرض الأعمدة كاملة" : "ملاءمة الأعمدة للصفحة"}</button><button class="btn" type="button" data-reset>مسح الفلاتر</button></span></div>
         </div>${dash(list)}${table(list, true)}`;
     }
     function data() {
@@ -521,14 +522,143 @@
         document.getElementById('nx').onclick=function(){go(i+1)};document.getElementById('pv').onclick=function(){go(i-1)};
         document.getElementById('fs').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
         document.getElementById('pr').onclick=function(){print()};
+        document.getElementById('px').onclick=function(){try{opener.__saPptx();alert('يجري تنزيل ملف PowerPoint من صفحة المنصة.')}catch(e){alert('افتح العرض من منصة بطاقات السلامة ثم أعد المحاولة.')}};
         addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key===' '||e.key==='PageDown')go(i+1);else if(e.key==='ArrowRight'||e.key==='PageUp')go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(s.length-1)});
         addEventListener('resize',fit);fit();go(0)})()`;
       return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير بطاقات السلامة · ${date}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>${css}</style></head>
         <body><main class="stage">${cover}${summary}${slides}${close}</main>
-        <nav class="ctl"><button id="pv" type="button">→ السابق</button><span id="cn"></span><button id="nx" type="button">التالي ←</button><button id="fs" type="button">ملء الشاشة</button><button id="pr" class="pri" type="button">طباعة / حفظ PDF</button></nav>
+        <nav class="ctl"><button id="pv" type="button">→ السابق</button><span id="cn"></span><button id="nx" type="button">التالي ←</button><button id="fs" type="button">ملء الشاشة</button><button id="pr" class="pri" type="button">طباعة / حفظ PDF</button><button id="px" type="button">تصدير PowerPoint</button></nav>
         <script>${js}<\/script></body></html>`;
     }
+
+    /* ---------- تصدير العرض التقديمي PowerPoint (PPTX قابل للتعديل): نفس الشرائح — غلاف، ملخص بمخططات، شريحة لكل عامل، ختام ---------- */
+    function loadPptx() {
+      return window.PptxGenJS ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = opt.pptxLib || new URL("pptxgen.bundle.js", SELF).href; sc.onload = res; sc.onerror = () => rej(new Error("تعذّر تحميل مكتبة PowerPoint. تحقق من الاتصال.")); document.head.appendChild(sc); });
+    }
+    const toData = (u) => fetch(u).then((r) => r.blob()).then((b) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }));
+    const dimsOf = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res([i.naturalWidth || 4, i.naturalHeight || 3]); i.onerror = () => res([4, 3]); i.src = src; });
+    function sceneData() {
+      if (!window.NJ) return Promise.resolve(null);
+      return new Promise((res) => {
+        const svg = NJ.scene("ppt").replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" ');
+        const i = new Image(), u = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+        i.onload = () => { const c = document.createElement("canvas"); c.width = 1600; c.height = 900; c.getContext("2d").drawImage(i, 0, 0, 1600, 900); URL.revokeObjectURL(u); try { res(c.toDataURL("image/jpeg", 0.88)); } catch (e) { res(null); } };
+        i.onerror = () => res(null); i.src = u;
+      });
+    }
+    let pptBusy = false;
+    async function pptxExport(list) {
+      if (!list.length) return toast("لا يوجد عمال في الفلتر الحالي.");
+      if (pptBusy) return; pptBusy = true;
+      try {
+        toast("جارٍ تجهيز ملف PowerPoint…");
+        await loadPptx();
+        const T = Object.keys(CT), N = list.length, date = dmy(iso(today()));
+        // الصور: أول صورة لكل بطاقة
+        const need = []; list.forEach((c) => T.forEach((t) => { const f = ((c.files || {})[t] || [])[0]; if (f && /^image\//.test(f.type)) need.push(f.id); }));
+        const imgs = {}; let done = 0; const q = [...new Set(need)];
+        async function job() { while (q.length) { const id = q.shift(); try { if (!thumbCache[id]) thumbCache[id] = await fileUrl(id); const d = await toData(thumbCache[id]); imgs[id] = { d, wh: await dimsOf(d) }; } catch (e) {} done++; if (done % 5 === 0) toast("جارٍ تحميل صور البطاقات… " + done + " / " + need.length); } }
+        await Promise.all([0, 1, 2, 3, 4, 5].map(job));
+        let logo = null; try { logo = await toData(new URL(opt.logo || "img/wabran-logo.png", location.href).href); } catch (e) {}
+        const scene = await sceneData();
+        const C = { navy: "0F2537", navy2: "1A3550", orange: "F37021", sand: "C89B6E", clay: "F7F3EE", red: "C62B22", amber: "D95E16", green: "0E8A5F", gray: "94A3B8", ink: "1E293B", mut: "64748B", line: "E2E8F0" };
+        const F = "Tahoma", R = { fontFace: F, rtlMode: true, align: "right" };
+        const pp = new PptxGenJS(); pp.layout = "LAYOUT_WIDE"; pp.rtlMode = true; pp.title = "تقرير بطاقات السلامة والتصاريح"; pp.author = "Project manager Eng Ahmed Zahran"; pp.company = "شركة ناصر مانع الوبران وشركاه";
+        const W = 13.333, Hh = 7.5;
+        const brand = (sl, dark) => {
+          if (logo) { sl.addShape(pp.ShapeType.roundRect, { x: 12.3, y: 0.13, w: 0.74, h: 0.66, fill: { color: "FFFFFF" }, rectRadius: 0.08, line: { color: "FFFFFF" } }); sl.addImage({ data: logo, x: 12.36, y: 0.18, w: 0.62, h: 0.56, sizing: { type: "contain", w: 0.62, h: 0.56 } }); }
+          sl.addText([{ text: "شركة ناصر مانع الوبران وشركاه", options: { fontSize: 15, bold: true, color: C.clay, breakLine: true } }, { text: "مقاول مشاريع قطاع الطاقة · فرع نجران", options: { fontSize: 10, color: C.sand } }], { ...R, x: 6.6, y: 0.12, w: 5.55, h: 0.68, valign: "middle" });
+          sl.addShape(pp.ShapeType.rect, { x: 0.45, y: 0.28, w: 0.07, h: 0.38, fill: { color: C.orange }, line: { color: C.orange } });
+          sl.addText([{ text: "السعودية للطاقة", options: { fontSize: 14, bold: true, color: C.clay, breakLine: true } }, { text: "مشاريع منطقة نجران", options: { fontSize: 10, color: C.sand } }], { ...R, align: "left", x: 0.6, y: 0.12, w: 3.2, h: 0.68, valign: "middle" });
+        };
+        let no = 0; const total = N + 3;
+        const frame = () => {
+          const sl = pp.addSlide(); no++;
+          sl.background = { color: "FFFFFF" };
+          sl.addShape(pp.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.92, fill: { color: C.navy }, line: { color: C.navy } });
+          sl.addShape(pp.ShapeType.rect, { x: 0, y: 0.92, w: W, h: 0.05, fill: { color: C.orange }, line: { color: C.orange } });
+          brand(sl);
+          sl.addShape(pp.ShapeType.rect, { x: 0, y: Hh - 0.45, w: W, h: 0.45, fill: { color: C.clay }, line: { color: "E6DCCD" } });
+          sl.addText("تقرير بطاقات السلامة والتصاريح · " + date, { ...R, x: 8.3, y: Hh - 0.45, w: 4.6, h: 0.45, fontSize: 10, color: C.mut, valign: "middle" });
+          sl.addText("Project manager  Eng  Ahmed Zahran", { fontFace: F, x: 4.2, y: Hh - 0.45, w: 4.9, h: 0.45, fontSize: 11, bold: true, color: C.navy, align: "center", valign: "middle" });
+          sl.addText(no + " / " + total, { fontFace: F, x: 0.4, y: Hh - 0.45, w: 1.5, h: 0.45, fontSize: 10, color: C.mut, align: "left", valign: "middle" });
+          return sl;
+        };
+        // الإحصاء
+        const stat = T.map((t) => { const k = CT[t].field, cnt = (v) => list.filter((x) => dMatch(x[k], leftOf(x, k), v)).length; return { l: CT[t].label, e: cnt("exp"), s: cnt("s30"), ok: cnt("gt30"), none: cnt("none"), img: list.filter((x) => ((x.files || {})[t] || []).length).length }; });
+        const expW = list.filter((x) => T.some((t) => dMatch(x[CT[t].field], leftOf(x, CT[t].field), "exp"))).length;
+        const totE = stat.reduce((a, x) => a + x.e, 0), totS = stat.reduce((a, x) => a + x.s, 0), miss = stat.reduce((a, x) => a + (N - x.img), 0);
+        const grps = [...new Set(list.map((c) => c.grp))].map((g) => ({ g: GRP[g] || g, n: list.filter((c) => c.grp === g).length })).sort((a, b) => b.n - a.n).slice(0, 8);
+        // ١ الغلاف
+        { const sl = pp.addSlide(); no++; sl.background = { color: C.navy };
+          if (scene) sl.addImage({ data: scene, x: 0, y: 0, w: W, h: Hh });
+          sl.addShape(pp.ShapeType.rect, { x: 4.6, y: 0, w: W - 4.6, h: Hh, fill: { color: C.navy, transparency: 12 }, line: { color: C.navy, transparency: 100 } });
+          brand(sl);
+          sl.addText("إدارة الموارد البشرية والسلامة · فرع نجران", { ...R, x: 5, y: 2.05, w: 7.9, h: 0.45, fontSize: 16, bold: true, color: C.orange });
+          sl.addText("تقرير بطاقات السلامة والتصاريح للعمالة", { ...R, x: 5, y: 2.5, w: 7.9, h: 1.5, fontSize: 40, bold: true, color: "FFFFFF", valign: "top" });
+          sl.addText(describe(), { ...R, x: 5, y: 4.0, w: 7.9, h: 0.5, fontSize: 14, color: C.sand });
+          [[N, "عامل"], [totE, "بطاقة منتهية"], [totS, "تنتهي خلال 30 يوماً"], [date, "تاريخ التقرير"]].forEach(([v, l], i) => { const x = 12.9 - (i + 1) * 1.98; sl.addShape(pp.ShapeType.roundRect, { x, y: 4.7, w: 1.85, h: 1.0, fill: { color: "FFFFFF", transparency: 90 }, line: { color: "FFFFFF", transparency: 75 }, rectRadius: 0.1 });
+            sl.addText([{ text: String(v), options: { fontSize: i === 3 ? 17 : 24, bold: true, color: "FFFFFF", breakLine: true } }, { text: l, options: { fontSize: 10, color: "D7DEE6" } }], { ...R, x: x + 0.08, y: 4.72, w: 1.69, h: 0.96, valign: "middle" }); });
+          sl.addText([{ text: "إعداد: ", options: { color: "9DB0C3" } }, { text: "Project manager  Eng  Ahmed Zahran", options: { color: C.clay, bold: true } }], { ...R, x: 5, y: 6.3, w: 7.9, h: 0.4, fontSize: 12 }); }
+        // ٢ الملخص
+        { const sl = frame();
+          sl.addText("الملخص التنفيذي", { ...R, x: 0.5, y: 1.15, w: 12.33, h: 0.55, fontSize: 26, bold: true, color: C.navy });
+          sl.addText(describe() + " — " + N + " عامل، منهم " + expW + " لديهم بطاقة منتهية واحدة على الأقل.", { ...R, x: 0.5, y: 1.7, w: 12.33, h: 0.4, fontSize: 13, color: C.mut });
+          [[N, "إجمالي العمال", C.navy], [totE, "بطاقات منتهية", C.red], [totS, "تنتهي خلال 30 يوماً", C.amber], [miss, "صور بطاقات ناقصة", C.gray]].forEach(([v, l, col], i) => { const x = 12.83 - (i + 1) * 3.0 + 0.1;
+            sl.addShape(pp.ShapeType.rect, { x, y: 2.25, w: 2.9, h: 1.1, fill: { color: C.clay }, line: { color: C.clay } }); sl.addShape(pp.ShapeType.rect, { x: x + 2.82, y: 2.25, w: 0.08, h: 1.1, fill: { color: col }, line: { color: col } });
+            sl.addText([{ text: String(v), options: { fontSize: 30, bold: true, color: col === C.gray ? C.navy : col, breakLine: true } }, { text: l, options: { fontSize: 11, color: C.mut } }], { ...R, x: x + 0.1, y: 2.27, w: 2.6, h: 1.06, valign: "middle" }); });
+          const labels = stat.map((x) => x.l);
+          sl.addChart(pp.ChartType.bar, [{ name: "منتهية", labels, values: stat.map((x) => x.e) }, { name: "خلال 30 يوماً", labels, values: stat.map((x) => x.s) }, { name: "سارية", labels, values: stat.map((x) => x.ok) }, { name: "بلا تاريخ", labels, values: stat.map((x) => x.none) }],
+            { x: 5.2, y: 3.55, w: 7.63, h: 2.85, barDir: "bar", barGrouping: "stacked", chartColors: [C.red, C.orange, C.green, C.gray], showLegend: true, legendPos: "b", legendFontFace: F, legendFontSize: 10, catAxisLabelFontFace: F, catAxisLabelFontSize: 11, valAxisHidden: true, valGridLine: { style: "none" }, showValue: true, dataLabelFormatCode: "0;;;", dataLabelColor: "FFFFFF", dataLabelFontSize: 9, showTitle: true, title: "حالة كل بطاقة", titleFontFace: F, titleFontSize: 13, titleColor: C.navy });
+          sl.addChart(pp.ChartType.bar, [{ name: "العمال", labels: grps.map((g) => g.g), values: grps.map((g) => g.n) }],
+            { x: 0.5, y: 3.55, w: 4.5, h: 2.85, barDir: "bar", chartColors: [C.sand], showLegend: false, catAxisLabelFontFace: F, catAxisLabelFontSize: 10, valAxisHidden: true, valGridLine: { style: "none" }, showValue: true, dataLabelFontSize: 9, showTitle: true, title: "حسب الجنسية", titleFontFace: F, titleFontSize: 13, titleColor: C.navy }); }
+        // ٣ شريحة لكل عامل
+        const stOf = (d, l) => !d ? [C.gray, "بلا تاريخ", "EEF2F6", C.mut] : l < 0 ? [C.red, "منتهية منذ " + -l + " يوم", "FDE4E2", "B42318"] : l <= 30 ? [C.orange, "متبقٍ " + l + " يوم", "FEF0D6", "A15C00"] : [C.green, "سارية · متبقٍ " + l + " يوم", "D9F5EA", "057A55"];
+        for (const c of list) {
+          const sl = frame();
+          const ls = T.map((t) => c[CT[t].field] ? leftOf(c, CT[t].field) : null).filter((x) => x != null), m = ls.length ? Math.min(...ls) : null;
+          const [wf, wt, wc] = m == null ? ["EEF2F6", "لا تواريخ مسجلة", C.mut] : m < 0 ? ["FDE4E2", "لديه بطاقة منتهية", "B42318"] : m <= 30 ? ["FEF0D6", "بطاقة تنتهي قريباً", "A15C00"] : ["D9F5EA", "كل البطاقات سارية", "057A55"];
+          const ini = String(c.name || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+          sl.addShape(pp.ShapeType.ellipse, { x: 11.95, y: 1.13, w: 0.88, h: 0.88, fill: { color: C.navy }, line: { color: C.sand, width: 2.5 } });
+          sl.addText(ini, { fontFace: F, x: 11.95, y: 1.13, w: 0.88, h: 0.88, fontSize: 20, bold: true, color: C.clay, align: "center", valign: "middle" });
+          sl.addText(c.name || "—", { fontFace: F, x: 3.3, y: 1.08, w: 8.5, h: 0.6, fontSize: 26, bold: true, color: C.navy, align: "right", valign: "middle", fit: "shrink" });
+          const info = [["رقم الموظف", c.emp], ["الجنسية", GRP[c.grp] || c.grp], ["الإقامة", c.iqama], ["SAP", c.sap], ["بطاقة المقاول", c.badge]].filter((x) => x[1]);
+          sl.addText(info.flatMap(([k, v], i) => [{ text: k + " ", options: { color: C.mut } }, { text: String(v) + (i < info.length - 1 ? "      " : ""), options: { color: C.ink, bold: true } }]), { ...R, x: 3.3, y: 1.62, w: 8.5, h: 0.4, fontSize: 11 });
+          sl.addShape(pp.ShapeType.roundRect, { x: 0.5, y: 1.3, w: 2.6, h: 0.5, fill: { color: wf }, line: { color: wf }, rectRadius: 0.25 });
+          sl.addText(wt, { fontFace: F, x: 0.5, y: 1.3, w: 2.6, h: 0.5, fontSize: 13, bold: true, color: wc, align: "center", valign: "middle" });
+          sl.addShape(pp.ShapeType.line, { x: 0.5, y: 2.17, w: 12.33, h: 0, line: { color: C.clay, width: 2 } });
+          const tw = (12.33 - 0.75) / 4, ty = 2.35, th = c.remark ? 3.95 : 4.25;
+          T.forEach((t, i) => {
+            const x = 12.83 - (i + 1) * tw - i * 0.25, k = CT[t].field, d = c[k], l = leftOf(c, k), [bar, txt, pf, pc] = stOf(d, l), f = ((c.files || {})[t] || [])[0];
+            sl.addShape(pp.ShapeType.rect, { x, y: ty, w: tw, h: th, fill: { color: "FFFFFF" }, line: { color: C.line, width: 1 } });
+            sl.addShape(pp.ShapeType.rect, { x, y: ty, w: tw, h: 0.07, fill: { color: bar }, line: { color: bar } });
+            sl.addText(CT[t].label, { ...R, x: x + 0.12, y: ty + 0.1, w: tw - 0.24, h: 0.4, fontSize: 14, bold: true, color: C.navy });
+            const bx = x + 0.12, by = ty + 0.55, bw = tw - 0.24, bh = th - 1.45;
+            sl.addShape(pp.ShapeType.rect, { x: bx, y: by, w: bw, h: bh, fill: { color: C.clay }, line: { color: C.clay } });
+            const im = f && imgs[f.id];
+            if (im) { const [iw, ih] = im.wh, k2 = Math.min(bw / iw, bh / ih), w2 = iw * k2, h2 = ih * k2; sl.addImage({ data: im.d, x: bx + (bw - w2) / 2, y: by + (bh - h2) / 2, w: w2, h: h2 }); }
+            else sl.addText(f ? "مستند مرفق: " + f.name : "لم تُرفق صورة", { fontFace: F, x: bx, y: by, w: bw, h: bh, fontSize: 11, color: C.gray, align: "center", valign: "middle" });
+            sl.addText([{ text: "تاريخ الانتهاء", options: { fontSize: 9, color: C.mut, breakLine: true } }, { text: d ? dmy(d) : "—", options: { fontSize: 15, bold: true, color: C.ink } }], { ...R, x: x + tw / 2, y: ty + th - 0.85, w: tw / 2 - 0.1, h: 0.75, valign: "middle" });
+            sl.addShape(pp.ShapeType.roundRect, { x: x + 0.1, y: ty + th - 0.62, w: tw / 2 - 0.05, h: 0.36, fill: { color: pf }, line: { color: pf }, rectRadius: 0.18 });
+            sl.addText(txt, { fontFace: F, x: x + 0.1, y: ty + th - 0.62, w: tw / 2 - 0.05, h: 0.36, fontSize: 9, bold: true, color: pc, align: "center", valign: "middle", fit: "shrink" });
+          });
+          if (c.remark) { sl.addShape(pp.ShapeType.roundRect, { x: 0.5, y: 6.42, w: 12.33, h: 0.5, fill: { color: "FEF6EE" }, line: { color: "FEF6EE" }, rectRadius: 0.08 }); sl.addText("ملاحظة: " + c.remark, { ...R, x: 0.65, y: 6.42, w: 12.03, h: 0.5, fontSize: 11, color: "7C4A1E", valign: "middle" }); }
+        }
+        // ٤ الختام
+        { const sl = frame();
+          sl.addText("التوصيات", { fontFace: F, x: 0.5, y: 1.4, w: 12.33, h: 0.7, fontSize: 30, bold: true, color: C.navy, align: "center" });
+          const rec = [totE ? "تجديد " + totE + " بطاقة منتهية لدى " + expW + " عامل قبل دخولهم مواقع العمل." : "لا توجد بطاقات منتهية في هذا الفلتر.", totS ? "جدولة تجديد " + totS + " بطاقة تنتهي خلال 30 يوماً." : "", miss ? "استكمال " + miss + " صورة بطاقة ناقصة في منصة بطاقات السلامة." : "كل صور البطاقات مكتملة."].filter(Boolean);
+          sl.addText(rec.map((r) => ({ text: r, options: { bullet: true, breakLine: true } })), { ...R, x: 2.2, y: 2.4, w: 8.9, h: 2.6, fontSize: 18, color: C.ink, paraSpaceAfter: 10 });
+          sl.addShape(pp.ShapeType.line, { x: 4.9, y: 5.35, w: 3.5, h: 0, line: { color: C.orange, width: 3 } });
+          sl.addText("Project manager  Eng  Ahmed Zahran", { fontFace: F, x: 3.2, y: 5.45, w: 6.9, h: 0.5, fontSize: 16, bold: true, color: C.navy, align: "center" }); }
+        toast("جارٍ إنشاء الملف…");
+        await pp.writeFile({ fileName: "safety-cards-presentation-" + iso(today()) + ".pptx" });
+        toast("تم تصدير العرض التقديمي PowerPoint: " + (N + 3) + " شريحة.");
+      } catch (e) { toast(e.message || "تعذّر تصدير PowerPoint"); }
+      finally { pptBusy = false; }
+    }
+    window.__saPptx = () => pptxExport(filtered());
     function render() {
       const A = all();
       const tb0 = el.querySelector(".sa-tbl"), keep = tb0 ? [tb0.scrollLeft, tb0.scrollTop] : null;
@@ -575,6 +705,7 @@
       if (d.cfset) { const [k, v] = d.cfset.split("|"); S.cf = { ...S.cf, [k]: S.cf[k] === v ? "" : v }; if (S.tab !== "report") return setTab("report"); return render(); }
       if (d.fit !== undefined) { S.fit = !S.fit; try { localStorage.setItem("sc_fit", S.fit ? "1" : "0"); } catch (e) {} return render(); }
       if (d.deck !== undefined) return deck(filtered());
+      if (d.pptx !== undefined && canExport) return pptxExport(filtered());
       if (d.exp && !canExport) return;
       if (d.exp) { const list = filtered(); return d.exp === "xlsx" ? exportXlsx(list) : d.exp === "csv" ? exportCsv(list) : printReport(list); }
       if (d.cancel !== undefined) { S.pending = null; return render(); }
