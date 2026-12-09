@@ -20,14 +20,14 @@
   const RC = { exp: "ملاحظة: منتهية", going: "ملاحظة: على وشك الانتهاء", valid: "ملاحظة: سارية", vac: "إجازة / خروج", other: "ملاحظات أخرى", none: "بلا ملاحظة" };
 
   // أنواع البطاقات: «عامل مشارك» هي البطاقة الأصلية (exp)، ويُضاف لها الإقامة وTUV
-  const CT = { shared: { label: "عامل مشارك", field: "exp" }, iqama: { label: "الإقامة", field: "expIqama" }, tuv: { label: "TUV", field: "expTuv" } };
+  const CT = { shared: { label: "عامل مشارك", field: "exp" }, iqama: { label: "الإقامة", field: "expIqama" }, tuv: { label: "TUV", field: "expTuv" }, sceco: { label: "سكيكو", field: "expSceco" } };
   const daysTo = (d) => (d ? Math.round((pISO(d) - today()) / DAY) : null);
   function enrich(rows) {
     const t = today();
     return rows.map((c) => {
       const left = c.exp ? Math.round((pISO(c.exp) - t) / DAY) : null;
       const st = left == null ? "expired" : left < 0 ? "expired" : left <= 7 ? "week" : left <= 30 ? "soon" : "valid";
-      return { ...c, left, st, grp: grpOf(c.emp), rc: remarkCat(c.remark), leftIqama: daysTo(c.expIqama), leftTuv: daysTo(c.expTuv), nFiles: Object.values(c.files || {}).reduce((t, a) => t + (a ? a.length : 0), 0) };
+      return { ...c, left, st, grp: grpOf(c.emp), rc: remarkCat(c.remark), leftIqama: daysTo(c.expIqama), leftTuv: daysTo(c.expTuv), leftSceco: daysTo(c.expSceco), nFiles: Object.values(c.files || {}).reduce((t, a) => t + (a ? a.length : 0), 0) };
     }).sort((a, b) => (a.left ?? -1e9) - (b.left ?? -1e9));
   }
 
@@ -73,7 +73,7 @@
     const S = { rows: [], asof: "", tab: "overview", f: { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }, pending: null, sort: "left", msg: "", imp: { type: "shared", rows: null, src: null, note: "" }, att: null };
     try { const t = localStorage.getItem("sc_tab2"); if (t) S.tab = t; } catch (e) {}
     // فتح مباشر على قائمة مفلترة (من تنبيه الصفحة الرئيسية): "expired" أو "iqama-exp" أو "tuv-exp"
-    if (opt.preset) { const k = opt.preset; if (k === "expired") S.f.st = "expired"; else if (/^(iqama|tuv)-/.test(k)) S.f.ct = k; S.tab = "report"; }
+    if (opt.preset) { const k = opt.preset; if (k === "expired") S.f.st = "expired"; else if (/^(iqama|tuv|sceco)-/.test(k)) S.f.ct = k; S.tab = "report"; }
 
     async function load() {
       el.innerHTML = '<div class="sa-empty">جارٍ تحميل البطاقات…</div>';
@@ -104,8 +104,8 @@
         && (!q || [c.emp, c.name, c.iqama, c.badge, c.sap, c.remark].join(" ").toLowerCase().includes(q)));
     }
     // فلتر الإقامة/TUV: iqama-exp | iqama-30 | tuv-exp | tuv-30 | iqama-none | tuv-none
-    function ctMatch(c, k) { const [t, w] = k.split("-"), l = t === "iqama" ? c.leftIqama : c.leftTuv; return w === "exp" ? l != null && l < 0 : w === "30" ? l != null && l >= 0 && l <= 30 : l == null; }
-    const CTF = { "iqama-exp": "إقامة منتهية", "iqama-30": "إقامة تنتهي خلال 30 يوماً", "iqama-none": "بلا تاريخ إقامة", "tuv-exp": "TUV منتهية", "tuv-30": "TUV تنتهي خلال 30 يوماً", "tuv-none": "بلا تاريخ TUV" };
+    function ctMatch(c, k) { const [t, w] = k.split("-"), l = t === "iqama" ? c.leftIqama : t === "sceco" ? c.leftSceco : c.leftTuv; return w === "exp" ? l != null && l < 0 : w === "30" ? l != null && l >= 0 && l <= 30 : l == null; }
+    const CTF = { "iqama-exp": "إقامة منتهية", "iqama-30": "إقامة تنتهي خلال 30 يوماً", "iqama-none": "بلا تاريخ إقامة", "tuv-exp": "TUV منتهية", "tuv-30": "TUV تنتهي خلال 30 يوماً", "tuv-none": "بلا تاريخ TUV", "sceco-exp": "سكيكو منتهية", "sceco-30": "سكيكو تنتهي خلال 30 يوماً", "sceco-none": "بلا تاريخ سكيكو" };
     function describe() {
       const f = S.f, p = [];
       if (f.ct) p.push(CTF[f.ct]);
@@ -118,8 +118,8 @@
     }
 
     /* ---------- export ---------- */
-    const HEAD = ["م", "رقم الموظف", "الاسم", "الفئة", "رقم الإقامة", "بطاقة المقاول", "SAP", "انتهاء عامل مشارك", "الأيام المتبقية", "الحالة", "انتهاء الإقامة", "انتهاء TUV", "ملاحظات"];
-    const rowOut = (c, i) => [i + 1, c.emp, c.name, GRP[c.grp] || c.grp, c.iqama, c.badge, c.sap, c.exp ? dmy(c.exp) : "", c.left, ST[c.st], c.expIqama ? dmy(c.expIqama) : "", c.expTuv ? dmy(c.expTuv) : "", c.remark];
+    const HEAD = ["م", "رقم الموظف", "الاسم", "الفئة", "رقم الإقامة", "بطاقة المقاول", "SAP", "انتهاء عامل مشارك", "الأيام المتبقية", "الحالة", "انتهاء الإقامة", "انتهاء TUV", "انتهاء سكيكو", "ملاحظات"];
+    const rowOut = (c, i) => [i + 1, c.emp, c.name, GRP[c.grp] || c.grp, c.iqama, c.badge, c.sap, c.exp ? dmy(c.exp) : "", c.left, ST[c.st], c.expIqama ? dmy(c.expIqama) : "", c.expTuv ? dmy(c.expTuv) : "", c.expSceco ? dmy(c.expSceco) : "", c.remark];
     function fileBase() { return "safety-cards-" + (S.f.st || "all") + "-" + iso(today()); }
     function dl(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }
     function exportXlsx(list) {
@@ -153,7 +153,7 @@
       for (let i = 0; i < 12; i++) { const d = new Date(t.getFullYear(), t.getMonth() + i, 1), k = iso(d).slice(0, 7); months.push({ k, l: MON[d.getMonth()] + " " + d.getFullYear(), n: A.filter((c) => c.left >= 0 && c.exp && c.exp.startsWith(k)).length }); }
       const mx = Math.max(1, ...months.map((m) => m.n));
       return `<div class="sa-kpis">${kpi("إجمالي العمال", A.length, "", "all")}${kpi("سارية", A.filter((c) => c.left >= 0).length, "ok", "notexp")}${kpi("منتهية", exp.length, "bad", "expired")}${kpi("تنتهي خلال 7 أيام", wk.length, "warn", "week")}${kpi("تنتهي خلال 30 يوماً", s30.length, "warn", "soon30")}</div>
-        <div class="sa-kpis sa-kpis2">${[["iqama-exp", "إقامات منتهية", "bad"], ["iqama-30", "إقامات خلال 30 يوماً", "warn"], ["tuv-exp", "TUV منتهية", "bad"], ["tuv-30", "TUV خلال 30 يوماً", "warn"]].map(([k, l, c]) => `<button class="sa-kpi ${c}" type="button" data-ctf="${k}"><b>${A.filter((x) => ctMatch(x, k)).length}</b><span>${l}</span></button>`).join("")}</div>
+        <div class="sa-kpis sa-kpis2">${[["iqama-exp", "إقامات منتهية", "bad"], ["iqama-30", "إقامات خلال 30 يوماً", "warn"], ["tuv-exp", "TUV منتهية", "bad"], ["tuv-30", "TUV خلال 30 يوماً", "warn"], ["sceco-exp", "سكيكو منتهية", "bad"], ["sceco-30", "سكيكو خلال 30 يوماً", "warn"]].map(([k, l, c]) => `<button class="sa-kpi ${c}" type="button" data-ctf="${k}"><b>${A.filter((x) => ctMatch(x, k)).length}</b><span>${l}</span></button>`).join("")}</div>
         <p class="sa-hint">اضغط أي رقم لفتح تقريره مع إمكانية الفلترة والتصدير.</p>
         <div class="sa-two">
           <div class="sa-panel"><h3>حسب الفئة</h3><table class="sa-t"><thead><tr><th>الفئة</th><th>العمال</th><th>منتهية</th><th>خلال 30 يوماً</th><th></th></tr></thead><tbody>
@@ -199,7 +199,7 @@
     function table(list) {
       const head = HEAD.concat(Object.keys(CT).map((t) => "صورة " + CT[t].label));
       return `<div class="sa-tbl"><table class="sa-t"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>
-        ${list.map((c, i) => `<tr><td>${i + 1}</td><td class="ltr">${esc(c.emp)}</td><td class="ltr sa-name">${esc(c.name)}</td><td>${esc(GRP[c.grp] || c.grp)}</td><td class="ltr">${esc(c.iqama)}</td><td class="ltr">${esc(c.badge)}</td><td class="ltr">${esc(c.sap)}</td><td>${dmy(c.exp)}</td><td>${c.left ?? "—"}</td><td><span class="pill ${SP[c.st]}">${ST[c.st]}</span></td>${dCell(c.expIqama, c.leftIqama)}${dCell(c.expTuv, c.leftTuv)}<td>${esc(c.remark)}</td>
+        ${list.map((c, i) => `<tr><td>${i + 1}</td><td class="ltr">${esc(c.emp)}</td><td class="ltr sa-name">${esc(c.name)}</td><td>${esc(GRP[c.grp] || c.grp)}</td><td class="ltr">${esc(c.iqama)}</td><td class="ltr">${esc(c.badge)}</td><td class="ltr">${esc(c.sap)}</td><td>${dmy(c.exp)}</td><td>${c.left ?? "—"}</td><td><span class="pill ${SP[c.st]}">${ST[c.st]}</span></td>${dCell(c.expIqama, c.leftIqama)}${dCell(c.expTuv, c.leftTuv)}${dCell(c.expSceco, c.leftSceco)}<td>${esc(c.remark)}</td>
           ${Object.keys(CT).map((t) => cardCell(c, t)).join("")}</tr>`).join("") || `<tr><td colspan="${head.length}" class="sa-empty">لا نتائج مطابقة للفلاتر.</td></tr>`}</tbody></table></div>`;
     }
     function report() {
@@ -214,7 +214,7 @@
             <label>الملاحظة${sel("saRc", f.rc, [["", "الكل"]].concat(Object.entries(RC)))}</label>
             <label>الانتهاء من<input type="date" id="saFrom" value="${esc(f.from)}"></label>
             <label>الانتهاء حتى<input type="date" id="saTo" value="${esc(f.to)}"></label>
-            <label>الإقامة / TUV${sel("saCt", f.ct, [["", "الكل"]].concat(Object.entries(CTF)))}</label>
+            <label>الإقامة / TUV / سكيكو${sel("saCt", f.ct, [["", "الكل"]].concat(Object.entries(CTF)))}</label>
           </div>
           <div class="sa-actions"><span class="sa-mut">${esc(describe())} — <b>${list.length}</b> بطاقة</span>
             <span class="sa-btns">${canExport ? '<button class="btn pri" type="button" data-exp="xlsx">تصدير Excel</button><button class="btn" type="button" data-exp="csv">تصدير CSV</button><button class="btn" type="button" data-exp="print">طباعة / PDF</button>' : '<span class="sa-mut">التصدير غير متاح لصلاحيتك</span>'}<button class="btn" type="button" data-reset>مسح الفلاتر</button></span></div>
@@ -269,12 +269,12 @@
     }
     function attModal() {
       const c = enrich(S.rows).find((x) => x.emp === S.att); if (!c) return "";
-      const sec = (t) => { const fl = (c.files || {})[t] || [], d = c[CT[t].field], l = t === "iqama" ? c.leftIqama : t === "tuv" ? c.leftTuv : c.left;
+      const sec = (t) => { const fl = (c.files || {})[t] || [], d = c[CT[t].field], l = t === "iqama" ? c.leftIqama : t === "tuv" ? c.leftTuv : t === "sceco" ? c.leftSceco : c.left;
         return `<section class="sa-attsec"><div class="sa-atth"><h4>${CT[t].label}</h4><span class="${d ? (l < 0 ? "pill p-bad" : l <= 30 ? "pill p-warn" : "pill p-ok") : "sa-mut"}">${d ? "تنتهي " + dmy(d) : "لا تاريخ انتهاء"}</span></div>
           <div class="sa-attl">${fl.map((f) => `<div class="sa-attf">${/^image\//.test(f.type) ? `<button type="button" class="sa-th" data-attview="${esc(f.id)}" aria-label="عرض ${esc(f.name)}"><img data-fid="${esc(f.id)}" alt="${esc(f.name)}"></button>` : `<button type="button" class="btn sm" data-attview="${esc(f.id)}">📄 ${esc(f.name)}</button>`}${canEdit ? `<button type="button" class="sa-x" data-attdel="${esc(f.id)}" data-atttype="${t}" aria-label="حذف ${esc(f.name)}">×</button>` : ""}</div>`).join("") || '<span class="sa-mut">لا مرفقات بعد.</span>'}</div>
           ${canEdit ? `<div class="sa-btns"><label class="btn sm pri">تصوير<input type="file" accept="image/*" capture="environment" data-up="${t}" hidden></label><label class="btn sm">إرفاق ملف<input type="file" accept="image/*,application/pdf,.doc,.docx" multiple data-up="${t}" hidden></label></div>` : ""}</section>`; };
       return `<div class="sa-ov" role="dialog" aria-modal="true" aria-label="مرفقات ${esc(c.name)}"><div class="sa-dlg"><div class="sa-atth"><h3>مرفقات ${esc(c.name)} <span class="sa-mut ltr">${esc(c.emp)}</span></h3><button class="btn sm" type="button" data-attclose>إغلاق</button></div>
-        <p class="sa-hint">صور ومستندات بطاقة عامل مشارك والإقامة وTUV. تُحفظ في منصة الوبران وتُعرض لمن له صلاحية على بطاقات السلامة.</p>${["shared", "iqama", "tuv"].map(sec).join("")}<p class="sa-msg" id="attMsg"></p></div></div>`;
+        <p class="sa-hint">صور ومستندات بطاقة عامل مشارك والإقامة وTUV وسكيكو. تُحفظ في منصة الوبران وتُعرض لمن له صلاحية على بطاقات السلامة.</p>${Object.keys(CT).map(sec).join("")}<p class="sa-msg" id="attMsg"></p></div></div>`;
     }
 
     /* ---------- استيراد تواريخ الانتهاء لكل بطاقة: لصق / صورة / ملف ---------- */

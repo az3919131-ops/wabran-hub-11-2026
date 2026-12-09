@@ -3,7 +3,7 @@ import type { Config } from "@netlify/functions";
 import { currentUser, canEdit, json, cors } from "../lib/auth.mts";
 
 // قراءة بطاقات العمال (عامل مشارك / إقامة / TUV) من صورة أو PDF أو نص: الرقم والاسم وتاريخ الانتهاء. لا يكتب شيئاً.
-const TYPES: Record<string, string> = { shared: "بطاقة «عامل مشارك» (هوية مقاول الشركة السعودية للكهرباء)", iqama: "الإقامة (هوية مقيم)", tuv: "شهادة/بطاقة TUV (تشغيل معدات أو سلامة)" };
+const TYPES: Record<string, string> = { shared: "بطاقة «عامل مشارك» (هوية مقاول الشركة السعودية للكهرباء، بشريط أزرق أو أحمر)", iqama: "الإقامة (هوية مقيم)", tuv: "شهادة/بطاقة TUV (تشغيل معدات أو سلامة)", sceco: "بطاقة سكيكو SCECO (بطاقة تصريح مقاول صفراء اللون Contractor Authorization Card؛ البطاقة الزرقاء أو الحمراء هي عامل مشارك)" };
 const TOOL = {
   name: "cards", description: "البطاقات المقروءة، صف لكل عامل/بطاقة.",
   input_schema: { type: "object" as const, properties: { rows: { type: "array", items: { type: "object", properties: {

@@ -166,7 +166,7 @@
   function cardAlert() {
     if (lvl("safety") === "none") return "";
     const rows = (S.cards && S.cards.rows) || [];
-    const T = [["exp", "عامل مشارك", ""], ["expIqama", "الإقامة", "iqama"], ["expTuv", "TUV", "tuv"]];
+    const T = [["exp", "عامل مشارك", ""], ["expIqama", "الإقامة", "iqama"], ["expTuv", "TUV", "tuv"], ["expSceco", "سكيكو", "sceco"]];
     const days = (d) => (d ? -U.daysFrom(d) : null);
     const cnt = T.map(([f, l, k]) => { let e = 0, w = 0; rows.forEach((r) => { const v = days(r[f]); if (v == null || isNaN(v)) return; if (v < 0) e++; else if (v <= 7) w++; }); return { f, l, k, e, w }; });
     const totE = cnt.reduce((a, c) => a + c.e, 0), totW = cnt.reduce((a, c) => a + c.w, 0);
