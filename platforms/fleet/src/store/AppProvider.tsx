@@ -7,6 +7,7 @@ import { buildAlerts, type Alert } from '../lib/alerts';
 import { uid, nowIso } from '../lib/id';
 import { can as canRole, type Capability } from '../lib/permissions';
 import { OVERRIDE_ROLES, buildViews, computeKpis, evaluateTransition, type EquipmentView, type FleetKpis, type FlagCode } from '../lib/readiness';
+import { api } from '../lib/api';
 import { LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_NAME, verifyLocalAdmin } from '../lib/localAuth';
 import { resolveSettings, SETTINGS_KEY, type FleetSettings } from '../lib/settings';
 
@@ -28,6 +29,7 @@ interface Ctx {
   mode: 'supabase' | 'local';
   user: AppUser | null;
   authLoading: boolean;
+  recovery: boolean;
   loading: boolean;
   error: string | null;
   db: Db;
@@ -39,6 +41,7 @@ interface Ctx {
   can: (c: Capability) => boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  finishRecovery: () => void;
   localLogin: (name: string, role: Role, driverId?: string | null) => void;
   localAdminLogin: (email: string, password: string) => Promise<boolean>;
   reload: () => Promise<void>;
@@ -67,6 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const mode = adapter.mode;
   const [user, setUser] = useState<AppUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [recovery, setRecovery] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [db, setDb] = useState<Db>(emptyDb());
@@ -112,7 +116,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setAuthLoading(false);
     };
     sb.auth.getSession().then(({ data }) => apply(data.session?.user.id ?? null, data.session?.user.email ?? null));
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => void apply(s?.user.id ?? null, s?.user.email ?? null));
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => {
+      if (e === 'PASSWORD_RECOVERY') setRecovery(true);
+      void apply(s?.user.id ?? null, s?.user.email ?? null);
+    });
     return () => sub.subscription.unsubscribe();
   }, [mode]);
 
@@ -136,7 +143,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const localAdminLogin = useCallback(async (email: string, password: string) => {
-    if (!(await verifyLocalAdmin(email, password))) return false;
+    const r = await api<{ ok: boolean }>('auth-login', { email, password });
+    if (r.status === 401) return false; // server says no (also covers a password changed via "forgot password")
+    if (!(r.ok && r.data?.ok) && !(await verifyLocalAdmin(email, password))) return false; // function unreachable → built-in check
     const u: AppUser = { id: 'local-admin', email: LOCAL_ADMIN_EMAIL, name: LOCAL_ADMIN_NAME, role: 'admin', driver_id: null };
     try {
       localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
@@ -335,6 +344,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mode,
     user,
     authLoading,
+    recovery,
     loading,
     error,
     db,
@@ -346,6 +356,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     can: (c) => canRole(user?.role, c),
     signIn,
     signOut,
+    finishRecovery: () => setRecovery(false),
     localLogin,
     localAdminLogin,
     reload,

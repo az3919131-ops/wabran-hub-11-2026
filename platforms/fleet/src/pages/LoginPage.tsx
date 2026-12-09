@@ -5,6 +5,9 @@ import { Button, Field, Input, Notice, Select } from '../components/ui/ui';
 import { useLang } from '../i18n';
 import { ROLE } from '../i18n/labels';
 import { ROLES, type Role } from '../data/types';
+import { RESET_MAIL_TO } from '../lib/localAuth';
+import { api } from '../lib/api';
+import { getSupabase } from '../data/supabaseAdapter';
 import { useApp } from '../store/AppProvider';
 
 export default function LoginPage() {
@@ -16,6 +19,25 @@ export default function LoginPage() {
   const [role, setRole] = useState<Role>('admin');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+  const masked = RESET_MAIL_TO.replace(/^(..).*(.@)/, '$1•••$2');
+
+  const forgot = async () => {
+    setErr(null);
+    setInfo(null);
+    setBusy(true);
+    if (mode === 'supabase') {
+      if (!email.trim()) { setBusy(false); return setErr(tr('اكتب بريدك أولاً ثم اضغط «نسيت كلمة المرور»', 'Enter your e-mail first, then press "Forgot password"')); }
+      const { error } = await getSupabase().auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin });
+      setBusy(false);
+      return error ? setErr(error.message) : setInfo(tr('إن كان البريد مسجلاً فسيصله رابط إعادة التعيين.', 'If the address is registered, a reset link is on its way.'));
+    }
+    const r = await api('auth-forgot', {});
+    setBusy(false);
+    if (r.ok && (r.data as { sent?: boolean } | null)?.sent) setInfo(tr(`أُرسل رابط إعادة تعيين كلمة المرور إلى ${masked} (صالح 30 دقيقة).`, `A password-reset link was sent to ${masked} (valid 30 minutes).`));
+    else if (r.status === 429) setErr(tr('انتظر دقيقة قبل طلب رسالة أخرى.', 'Wait a minute before requesting another e-mail.'));
+    else setErr(tr(`تعذر إرسال البريد: ${r.error ?? r.status}. (يتطلب إعداد مزود البريد على الخادم)`, `Could not send the e-mail: ${r.error ?? r.status}. (needs the mail provider configured on the server)`));
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-br from-navy via-navy-700 to-brand">
@@ -42,7 +64,9 @@ export default function LoginPage() {
               <Field label={tr('البريد الإلكتروني', 'Email')}><Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" /></Field>
               <Field label={tr('كلمة المرور', 'Password')}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" /></Field>
               {err && <Notice tone="red">{err}</Notice>}
+              {info && <Notice tone="green">{info}</Notice>}
               <Button type="submit" loading={busy} className="w-full" size="lg">{tr('تسجيل الدخول', 'Sign in')}</Button>
+              <button type="button" onClick={() => void forgot()} className="w-full text-center text-xs font-bold text-brand underline">{tr('نسيت كلمة المرور؟', 'Forgot password?')}</button>
               <p className="text-center text-[11px] text-slate-500">{tr('الحسابات يُنشئها مدير النظام — لا يوجد تسجيل ذاتي.', 'Accounts are created by the administrator — there is no self-registration.')}</p>
             </form>
           ) : (
@@ -61,7 +85,9 @@ export default function LoginPage() {
                 <Field label={tr('البريد الإلكتروني', 'Email')}><Input type="text" inputMode="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" /></Field>
                 <Field label={tr('كلمة المرور', 'Password')}><Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" /></Field>
                 {err && <Notice tone="red">{err}</Notice>}
+                {info && <Notice tone="green">{info}</Notice>}
                 <Button type="submit" loading={busy} className="w-full" size="lg">{tr('تسجيل الدخول', 'Sign in')}</Button>
+                <button type="button" onClick={() => void forgot()} className="w-full text-center text-xs font-bold text-brand underline">{tr('نسيت كلمة المرور؟', 'Forgot password?')}</button>
               </form>
               <details className="rounded-lg border border-slate-200 p-3 text-sm">
                 <summary className="cursor-pointer font-bold">{tr('وضع التجربة والتدريب (بدون كلمة مرور)', 'Training mode (no password)')}</summary>

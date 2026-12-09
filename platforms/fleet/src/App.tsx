@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { Spinner } from './components/ui/ui';
 import { ROUTE_CAPABILITY } from './lib/permissions';
 import LoginPage from './pages/LoginPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import { useApp } from './store/AppProvider';
 import { FilterProvider } from './store/FilterContext';
 
@@ -35,8 +36,10 @@ function Guard({ k, children }: { k: string; children: JSX.Element }) {
 }
 
 export default function App() {
-  const { user, authLoading } = useApp();
+  const { user, authLoading, recovery, mode } = useApp();
   if (authLoading) return <div className="grid min-h-screen place-items-center"><Spinner className="h-8 w-8" /></div>;
+  if (mode === 'local' && new URLSearchParams(location.search).get('reset')) return <ResetPasswordPage />;
+  if (mode === 'supabase' && recovery) return <ResetPasswordPage />;
   if (!user) return <LoginPage />;
   return (
     <FilterProvider>
