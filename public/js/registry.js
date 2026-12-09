@@ -143,6 +143,16 @@
       noFrame: true,
       noLedger: true,
     },
+    {
+      id: "equipment",
+      name: "منصة المعدات والأسطول (TUV)",
+      short: "المعدات",
+      icon: "M3 17h2l2-5h7l3 5h4M5 17a2 2 0 1 0 4 0M15 17a2 2 0 1 0 4 0M9 12V7h4l2 5",
+      purpose: "مواقف المعدات: الجاهزية التشغيلية، شهادات TUV وانتهاؤها، المشاريع والسائقون والمواقع — مع فتح المنصة للتحكم بالمعدات",
+      kind: "linked",
+      url: "https://tuvnajran.netlify.app/?login=admin",
+      ownStorage: true, // بياناتها في متصفح الجهاز على نطاقها: تُفتح في تبويب مستقل حتى تظهر معداتها المحفوظة
+    },
   ];
   window.REGISTRY_ALL = window.REGISTRY.slice();
 })();

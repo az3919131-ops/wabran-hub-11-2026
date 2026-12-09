@@ -172,6 +172,42 @@
       score: "pastDone",
       title: (r) => r.task || r.site || "",
     },
+    equipment: {
+      unit: "معدة", origin: "قائمة المعدات المصدّرة من «منصة المعدات والأسطول» (Excel)",
+      note: "منصة المعدات تحفظ بياناتها داخل متصفح الجهاز الذي تُدار منه (لا قاعدة مشتركة لها حالياً)، فلا تُسحب تلقائياً. من صفحة «المعدات» في المنصة اضغط تصدير Excel ثم ارفع الملف هنا ليظهر التحليل ويدخل تقرير الفرع.",
+      cols: {
+        np: { label: "NP#", kw: ["np#", "np", "رقم اللوحة", "رقم المعدة", "plate"], key: true },
+        desc: { label: "الوصف", kw: ["الوصف", "description"] },
+        mfr: { label: "الشركة / الموديل", kw: ["الشركة / الموديل", "الموديل", "make / model", "make"] },
+        project: { label: "المشروع", kw: ["المشروع", "project"] },
+        driver: { label: "السائق", kw: ["السائق", "المشغل", "driver"] },
+        op: { label: "الحالة التشغيلية", kw: ["الحالة التشغيلية", "operational status"] },
+        avail: { label: "الجاهزية الفعلية", kw: ["الجاهزية الفعلية", "الجاهزية", "availability"] },
+        blockers: { label: "الموانع", kw: ["الموانع", "blockers"] },
+        status: { label: "حالة TUV", kw: ["حالة tuv", "tuv status"] },
+        tuvExp: { label: "انتهاء TUV", kw: ["انتهاء tuv", "tuv expiry"], type: "date" },
+        days: { label: "الأيام المتبقية", kw: ["الأيام المتبقية", "الايام المتبقيه", "days left"], type: "num" },
+        ver: { label: "التحقق من الشهادة", kw: ["التحقق من الشهادة", "verification"] },
+        loc: { label: "الموقع", kw: ["الموقع", "location"] },
+        act: { label: "آخر نشاط", kw: ["آخر نشاط", "اخر نشاط", "last activity"], type: "date" },
+        action: { label: "الإجراء المطلوب", kw: ["الإجراء المطلوب", "required action"] },
+      },
+      classes: { ready: C("جاهزة · TUV سارية", "done"), soon: C("TUV تنتهي قريباً", "active"), maint: C("فحص / صيانة / انتظار", "pending"), expired: C("TUV منتهية", "problem"), nocert: C("بلا شهادة TUV", "problem"), out: C("خارج الخدمة", "problem") },
+      classify(t, r) {
+        const op = String(r.op || "").toLowerCase(), tv = String(t || "").toLowerCase();
+        if (/out_of_service|خارج الخدمة|معطل/.test(op)) return "out";
+        if (/expired|منتهي/.test(tv) || (r.days != null && r.days < 0)) return "expired";
+        if (/no_record|no_certificate|unverified|بلا|لا يوجد|غير مسجل/.test(tv) || (!tv && !r.tuvExp)) return "nocert";
+        if (/under_inspection|awaiting|maintenance|صيانة|فحص|انتظار/.test(op)) return "maint";
+        if (/expiring|تنتهي|قريب/.test(tv) || (r.days != null && r.days <= 30)) return "soon";
+        return "ready";
+      },
+      fill(r) { if (r.days == null && r.tuvExp) r.days = -U.daysFrom(r.tuvExp); },
+      dateKey: "tuvExp", dueKey: "tuvExp", sla: 0, slaText: "شهادة TUV منتهية",
+      dims: [["op", "الحالة التشغيلية"], ["project", "المشروع"], ["desc", "نوع المعدة"], ["driver", "السائق"], ["loc", "الموقع"], ["ver", "التحقق من الشهادة"]],
+      score: "ready",
+      title: (r) => [r.desc, r.mfr].filter(Boolean).join(" · "),
+    },
   };
   const AUTO = { bigprojects: true, projects: true, schedule: true, invoices: true };
 
@@ -324,6 +360,10 @@
         out.figLabel = last3.length ? `ريال متوسط شهري لآخر ${last3.length === 3 ? "3 أشهر" : last3.length + " شهر"} (${nm(last3[last3.length - 1][0])}–${nm(last3[0][0])})` : "ريال";
       }
       out.issue = `${U.days(A.days30)} عمل مسجلة في آخر 30 يوماً، والشهر السابق ${U.fmt(Math.round(pm.amt))} ريال`;
+    } else if (p.id === "equipment") {
+      const ex = A.live.filter((r) => r.cls === "expired").length, nc = A.live.filter((r) => /no_record|no_certificate|بلا|لا يوجد/i.test(String(r.status || "")) || (!r.status && !r.tuvExp)).length, soon = A.live.filter((r) => r.days != null && r.days >= 0 && r.days <= 30).length, oos = A.live.filter((r) => r.cls === "out").length;
+      out.fig = String(ex); out.figLabel = "معدة شهادة TUV منتهية";
+      out.issue = `الجاهزية ${A.score ?? "—"}% من ${A.live.length} معدة · ${soon} تنتهي خلال 30 يوماً · ${nc} بلا شهادة · ${oos} خارج الخدمة`;
     } else if (p.id === "dispatch") {
       out.fig = String(A.todays.length); out.figLabel = "مهمة اليوم";
       out.issue = `الإنجاز ${A.score ?? "—"}% من المخطط حتى اليوم`;
