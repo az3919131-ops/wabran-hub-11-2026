@@ -162,6 +162,21 @@
   document.addEventListener("submit", (e) => { if (e.target.id === "hsForm") { e.preventDefault(); clearTimeout(hsT); hsRun(); } });
   document.addEventListener("input", (e) => { if (e.target.id === "hsQ") { clearTimeout(hsT); hsT = setTimeout(hsRun, 250); } });
 
+  // منصة المعدات مدمجة في الصفحة الرئيسية: ملخص موقفها وتشغيل المنصة نفسها هنا (نفس قاعدة الوبران المشتركة)
+  function eqHome() {
+    const p = reg("equipment");
+    if (!p || lvl("equipment") === "none" || !window.EqDash) return "";
+    if (S.eqDocs === undefined) { S.eqDocs = null; Store.get("equipdocs").then((v) => { S.eqDocs = v || { items: {} }; const el = $("#eqhSum"); if (el && S.ds.equipment) el.innerHTML = EqDash.homeCard(EqDash.rowsOf(S.ds.equipment, S.eqDocs), S.ds.equipment, link); }); }
+    const ds = S.ds.equipment, rows = ds ? EqDash.rowsOf(ds, S.eqDocs) : [];
+    const open = U.ls.get("eqFrame") !== false;
+    return `<section class="section panel eqh" aria-label="${esc(p.name)}">
+      <div class="eqh-top"><div><h2>${esc(p.name)}</h2><p class="hint" style="margin:2px 0 0">موقف المعدات مباشرة، والمنصة نفسها تعمل هنا بحساب الوبران: أي تعديل فيها يظهر في كل المنصات والأجهزة.</p></div>
+        <span class="eqh-btns"><button class="btn pri" type="button" data-eqframe aria-expanded="${open}">${open ? "إخفاء المنصة" : "تشغيل المنصة هنا"}</button><a class="btn" href="${link("equipment", "overview")}">الداش بورد الكامل</a><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">فتح مستقل ↗</a></span></div>
+      <div id="eqhSum">${rows.length ? EqDash.homeCard(rows, ds, link) : '<p class="hint">لم تصل بيانات المعدات بعد.</p>'}</div>
+      ${open ? `<div class="eqh-frame"><iframe src="${esc(p.url)}" title="${esc(p.name)}" loading="lazy" allow="geolocation" referrerpolicy="no-referrer"></iframe></div>` : ""}
+    </section>`;
+  }
+
   // تنبيه البطاقات المنتهية (عامل مشارك / الإقامة / TUV) أعلى الصفحة الرئيسية
   function cardAlert() {
     if (lvl("safety") === "none") return "";
@@ -217,6 +232,7 @@
           <div class="hs-row"><input id="hsQ" type="search" autocomplete="off" placeholder="مثال: 244056122 أو الشرفة الجنوبية" value="${esc(ui.hq || "")}"><button class="btn pri" type="submit">بحث</button></div></form>
         <div id="hsRes" aria-live="polite">${ui.hq ? homeSearch(ui.hq) : ""}</div>
       </section>
+      ${eqHome()}
       <section class="perbar panel">
         <div class="perbar-row"><h2>تحليل المنصات</h2>
           <div class="chips" role="group" aria-label="فترة التحليل">${[[1, "آخر شهر"], [3, "آخر 3 أشهر"], ["all", "الكل"], ["custom", "اختيار فترة"]].map(([k, l]) => `<button class="chip" type="button" data-hper="${k}" aria-pressed="${String(hp.per) === String(k)}">${l}</button>`).join("")}</div></div>
@@ -720,12 +736,16 @@
 
   // منصة المعدات مرتبطة مباشرة: أي تعديل فيها يُنشر في ds_equipment، فتتحدث لوحتها هنا تلقائياً كل 20 ثانية
   setInterval(async () => {
-    const r = parse(); if (r.app !== "equipment" || document.hidden || !HUB.Auth.token) return;
-    const tab = r.tab || "overview"; if (tab === "docs" || tab === "data" || tab === "board") return;
+    const r = parse(); if ((r.name !== "home" && r.app !== "equipment") || document.hidden || !HUB.Auth.token) return;
+    const tab = r.tab || "overview"; if (r.name !== "home" && (tab === "docs" || tab === "data" || tab === "board")) return;
     try {
       const res = await fetch("/api/data?key=ds_equipment", { cache: "no-store", headers: HUB.Auth.headers() }); if (!res.ok) return;
       const j = await res.json(), v = j.value, cur = S.ds.equipment;
-      if (v && v.rows && (!cur || (v.syncedAt || v.asof) !== (cur.syncedAt || cur.asof))) { S.ds.equipment = v; E = HUB.evaluateAll(); if (parse().app === "equipment") render(); }
+      if (v && v.rows && (!cur || (v.syncedAt || v.asof) !== (cur.syncedAt || cur.asof))) {
+        S.ds.equipment = v; E = HUB.evaluateAll();
+        if (parse().app === "equipment") render();
+        else { const el = $("#eqhSum"); if (el) el.innerHTML = EqDash.homeCard(EqDash.rowsOf(v, S.eqDocs), v, link); } // الرئيسية: يتحدث الملخص دون إعادة تحميل المنصة المدمجة
+      }
     } catch (e) {}
   }, 20000);
 
@@ -1095,9 +1115,10 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   document.addEventListener("click", async (ev) => {
-    const eqb = ev.target.closest("#eqSync,[data-eqlate]");
+    const eqb = ev.target.closest("#eqSync,[data-eqlate],[data-eqframe]");
     if (eqb && window.EqDash) {
       if (eqb.id === "eqSync") { const m = $("#eqSyncMsg"); EqDash.sync({ msg: (t, c) => { const mm = $("#eqSyncMsg") || m; if (mm) { mm.textContent = t; mm.className = "msg " + (c || ""); } }, done: (val) => { S.ds.equipment = val; S.eqDocs = undefined; U.ls.set("ctxAt", 0); HUB.pushContext(); E = HUB.evaluateAll(); setTimeout(() => { location.hash = link("equipment", "overview"); render(); }, 900); } }); return; }
+      if (eqb.dataset.eqframe !== undefined) { U.ls.set("eqFrame", U.ls.get("eqFrame") === false); render(); return; }
       if (eqb.dataset.eqlate) { EqDash.exportLate(EqDash.rowsOf(S.ds.equipment, S.eqDocs), eqb.dataset.eqlate); return; }
     }
     const t = ev.target.closest("[data-capre],[data-wolink],[data-schm],[data-pkcls],[data-logout],[data-dsprint],[data-dspng],[data-edcprint],[data-ddst],[data-ddexp],[data-hper],[data-dexp],[data-dlexp],[data-lexp],[data-dfreset],[data-lfreset],[data-licper],#syncNow,[data-dsf],[data-tpl],[data-dscsv],[data-dsclear],[data-dsparse],#dsCommit,#dsCancel,[data-go],[data-licf],[data-csv],[data-theme],#licCommit,#licCancel,#cardCommit,#cardCancel,#genSummary,#settingsBtn,#menuBtn");

@@ -192,5 +192,18 @@
       <div class="eqd-sbtn"><a class="btn pri" href="#/go/equipment">فتح منصة المعدات</a></div></div>`;
   }
 
-  window.EqDash = { rowsOf, overview, analysis, late, exportLate, sync, syncPanel };
+  /* ---------- ملخص منصة المعدات في الصفحة الرئيسية ---------- */
+  function homeCard(rows, ds, link) {
+    const N = rows.length, ready = rows.filter((r) => r.ready).length, tExp = rows.filter((r) => r.tuvSt === "exp").length, tSoon = rows.filter((r) => r.tuvSt === "soon").length, tNone = rows.filter((r) => r.tuvSt === "none").length;
+    const iExp = rows.filter((r) => r.li != null && r.li < 0).length, insp = rows.filter((r) => r.inspOver).length, oos = rows.filter((r) => /out_of_service/.test(String(r.op || ""))).length;
+    const go = (t) => link("equipment", t);
+    const tuvItems = [{ l: "سارية", v: rows.filter((r) => r.tuvSt === "ok90" || r.tuvSt === "ok").length, c: "#0E8A5F" }, { l: "خلال 30 يوماً", v: tSoon, c: "#F37021" }, { l: "منتهية", v: tExp, c: "#C62B22" }, { l: "بلا سجل", v: tNone, c: "#94A3B8" }];
+    const ops = count(rows, (r) => r.opT).map((o) => ({ ...o, c: /خارج|محجوب/.test(o.l) ? "#C62B22" : /فحص|انتظار|صيانة/.test(o.l) ? "#F37021" : /تعمل/.test(o.l) ? "#0E8A5F" : undefined }));
+    const when = ds.source === "tuvnajran" && ds.syncedAt ? "آخر تحديث من منصة المعدات " + new Date(ds.syncedAt).toLocaleString("ar-SA-u-nu-latn") : ds.seed ? "بيانات أولية حتى أول فتح لمنصة المعدات" : "آخر بيانات " + U.dmy(ds.asof);
+    return `<p class="eqd-sum" style="margin-top:0">${N} معدة · جاهزية ${pct(ready, N)}% · ${tExp + iExp} ورقة منتهية · ${insp} فحص متأخر · ${esc(when)}</p>
+      <div class="eqd-kpis">${tile(N, "إجمالي المعدات", "", go("docs"))}${tile(ready, "جاهزة للعمل", "ok", go("overview"))}${tile(pct(ready, N) + "%", "نسبة الجاهزية", pct(ready, N) >= 80 ? "ok" : pct(ready, N) >= 55 ? "warn" : "bad", go("analysis"))}${tile(tExp, "TUV منتهية", "bad", go("late"))}${tile(tNone, "بلا شهادة TUV", "bad", go("late"))}${tile(iExp, "استمارة منتهية", "bad", go("late"))}${tile(insp, "فحص دوري متأخر", "bad", go("late"))}${tile(oos, "خارج الخدمة", "bad", go("overview"))}</div>
+      <div class="eqd-grid two" style="margin-top:0">${card("حالة شهادات TUV", `${pct(N - tExp - tNone, N)}% بشهادة سارية.`, bars(tuvItems))}${card("الحالة التشغيلية", ops.map((o) => `${esc(o.l)} ${o.v}`).join(" · ") + ".", donut(ops, "حالة"))}</div>`;
+  }
+
+  window.EqDash = { homeCard, rowsOf, overview, analysis, late, exportLate, sync, syncPanel };
 })();

@@ -548,3 +548,11 @@ tr.tot td{background:var(--soft)}
 .eqd-sync{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;border-inline-start:5px solid #F37021}.eqd-sync>div:first-child{flex:1;min-width:260px}.eqd-sync h3{margin:0 0 4px}.eqd-sbtn{min-width:200px}
 @media (max-width:1100px){.eqd-grid,.eqd-docs{grid-template-columns:1fr 1fr}.eqd-card.wide{grid-column:span 2}}
 @media (max-width:700px){.eqd-grid,.eqd-grid.two,.eqd-docs{grid-template-columns:1fr}.eqd-card.wide{grid-column:auto}.eqd-cols{gap:3px}.eqd-col span{font-size:9.5px}}
+/* منصة المعدات في الصفحة الرئيسية */
+.eqh{border-top:4px solid #F37021}
+.eqh-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.eqh-top h2{margin:0}
+.eqh-btns{display:flex;gap:8px;flex-wrap:wrap}
+.eqh .eqd-kpis{margin-bottom:12px}
+.eqh-frame{margin-top:14px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.eqh-frame iframe{display:block;width:100%;height:78vh;min-height:560px;border:0}
+@media (max-width:700px){.eqh-frame iframe{height:70vh;min-height:480px}}
