@@ -59,3 +59,17 @@
 .sa-row-bad td{background:#FDE4E2}
 .sa-chk{display:flex;align-items:center;gap:8px;margin:10px 0}
 @media (max-width:760px){.sa-imp{grid-template-columns:1fr}}
+/* أعمدة صور البطاقات: مربع العرض وتحته الإرفاق بثلاث طرق */
+.sa-t td.sa-cc{padding:6px 8px;vertical-align:top;text-align:center}
+.sa-cc-box{position:relative;display:grid;place-items:center;width:92px;height:62px;margin:0 auto;padding:0;border:1.5px dashed var(--line);border-radius:8px;background:var(--soft);cursor:pointer;overflow:hidden;font:inherit;color:var(--muted)}
+.sa-cc-box.has{border-style:solid;border-color:color-mix(in srgb,#F37021 45%,var(--line));background:var(--panel)}
+.sa-cc-box:hover{border-color:#F37021}
+.sa-cc-box img{width:100%;height:100%;object-fit:cover;display:block}
+.sa-cc-none{font-size:11px}
+.sa-cc-doc{display:flex;flex-direction:column;align-items:center;font-size:20px;line-height:1.1}
+.sa-cc-doc small{font-size:10px;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sa-cc-n{position:absolute;top:3px;inset-inline-start:3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#0F2537;color:#fff;font-size:11px;font-style:normal;line-height:18px}
+.sa-cc-t{display:flex;justify-content:center;gap:4px;margin-top:5px}
+.sa-cc-b{display:inline-grid;place-items:center;width:28px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer;font-size:14px;line-height:1}
+.sa-cc-b:hover{border-color:#F37021;background:color-mix(in srgb,#F37021 10%,var(--panel))}
+.sa-cc-b:focus-within,.sa-cc-b:focus-visible{outline:2px solid #F37021;outline-offset:1px}

@@ -164,11 +164,43 @@
         <div class="sa-panel"><h3>المنتهية — الأقدم أولاً</h3>${exp.length ? table(exp.slice(0, 15)) + (exp.length > 15 ? `<p class="sa-hint"><button class="btn sm" type="button" data-preset="expired">عرض الـ ${exp.length} كلها</button></p>` : "") : '<div class="sa-empty">لا بطاقات منتهية.</div>'}</div>`;
     }
     const dCell = (d, l) => !d ? '<td class="sa-mut">—</td>' : `<td class="${l < 0 ? "sa-d-bad" : l <= 30 ? "sa-d-warn" : ""}" title="${l < 0 ? "منتهية منذ " + -l + " يوم" : "متبقٍ " + l + " يوم"}">${dmy(d)}</td>`;
+    // خلية صورة البطاقة: مربع يعرض أول صورة (يفتح المرفقات)، وتحته الإرفاق بثلاث طرق: تصوير / لصق / ملف
+    function cardCell(c, t) {
+      const fl = (c.files && c.files[t]) || [], f0 = fl[0], lab = CT[t].label, e = esc(c.emp);
+      const box = f0 ? (/^image\//.test(f0.type) ? `<img data-fid="${esc(f0.id)}" alt="${esc(lab)} ${esc(c.name)}" loading="lazy">` : `<span class="sa-cc-doc">📄<small>${esc(String(f0.name).slice(0, 14))}</small></span>`) : `<span class="sa-cc-none">لا صورة</span>`;
+      const tools = canEdit ? `<div class="sa-cc-t">
+          <label class="sa-cc-b" title="تصوير ${esc(lab)}" aria-label="تصوير ${esc(lab)}">📷<input type="file" accept="image/*" capture="environment" data-up="${t}" data-emp="${e}" hidden></label>
+          <button type="button" class="sa-cc-b" data-paste="${t}" data-emp="${e}" title="لصق صورة ${esc(lab)} من الحافظة" aria-label="لصق ${esc(lab)}">📋</button>
+          <label class="sa-cc-b" title="إرفاق ملف ${esc(lab)}" aria-label="إرفاق ملف ${esc(lab)}">📁<input type="file" accept="image/*,application/pdf" multiple data-up="${t}" data-emp="${e}" hidden></label></div>` : "";
+      return `<td class="sa-cc"><button type="button" class="sa-cc-box${f0 ? " has" : ""}" data-att="${e}" aria-label="${esc(lab)}: ${fl.length ? fl.length + " مرفق" : "لا مرفقات"}">${box}${fl.length > 1 ? `<i class="sa-cc-n">${fl.length}</i>` : ""}</button>${tools}</td>`;
+    }
+    // لصق صورة من الحافظة: يقرأ الحافظة مباشرة، وإن لم يسمح المتصفح ينتظر Ctrl+V
+    let pasteTo = null;
+    async function pasteCard(emp, type) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const it of items) { const ty = it.types.find((x) => /^image\//.test(x)); if (ty) { const b = await it.getType(ty); return attachTo(emp, type, [new File([b], "paste-" + Date.now() + "." + ty.split("/")[1], { type: ty })]); } }
+          toast("لا توجد صورة في الحافظة. انسخ صورة البطاقة أولاً ثم اضغط لصق."); return;
+        }
+      } catch (e) {}
+      pasteTo = { emp, type }; toast("اضغط Ctrl+V الآن للصق صورة «" + CT[type].label + "».");
+    }
+    function toast(m) { S.msg = m; render(); }
+    async function attachTo(emp, type, files) {
+      toast("جارٍ رفع صورة «" + CT[type].label + "»…");
+      try { const n = await addFiles(emp, type, files); toast("أُرفق " + n + " ملف في «" + CT[type].label + "» للعامل " + emp + "."); } catch (e) { toast(e.message); }
+    }
+    document.addEventListener("paste", (ev) => {
+      if (!pasteTo || !document.body.contains(el)) return;
+      const fs = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter((f) => /^image\/|pdf/.test(f.type));
+      if (!fs.length) return; ev.preventDefault(); const p = pasteTo; pasteTo = null; attachTo(p.emp, p.type, fs);
+    });
     function table(list) {
-      const head = HEAD.concat(["المرفقات"]);
+      const head = HEAD.concat(Object.keys(CT).map((t) => "صورة " + CT[t].label));
       return `<div class="sa-tbl"><table class="sa-t"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>
         ${list.map((c, i) => `<tr><td>${i + 1}</td><td class="ltr">${esc(c.emp)}</td><td class="ltr sa-name">${esc(c.name)}</td><td>${esc(GRP[c.grp] || c.grp)}</td><td class="ltr">${esc(c.iqama)}</td><td class="ltr">${esc(c.badge)}</td><td class="ltr">${esc(c.sap)}</td><td>${dmy(c.exp)}</td><td>${c.left ?? "—"}</td><td><span class="pill ${SP[c.st]}">${ST[c.st]}</span></td>${dCell(c.expIqama, c.leftIqama)}${dCell(c.expTuv, c.leftTuv)}<td>${esc(c.remark)}</td>
-          <td><button class="btn sm sa-attb" type="button" data-att="${esc(c.emp)}" aria-label="مرفقات ${esc(c.name)}">${c.nFiles ? "📎 " + c.nFiles : canEdit ? "إرفاق" : "—"}</button></td></tr>`).join("") || `<tr><td colspan="${head.length}" class="sa-empty">لا نتائج مطابقة للفلاتر.</td></tr>`}</tbody></table></div>`;
+          ${Object.keys(CT).map((t) => cardCell(c, t)).join("")}</tr>`).join("") || `<tr><td colspan="${head.length}" class="sa-empty">لا نتائج مطابقة للفلاتر.</td></tr>`}</tbody></table></div>`;
     }
     function report() {
       const f = S.f, list = filtered(), A = all();
@@ -207,7 +239,9 @@
     async function fileUrl(id) { const r = await fetch(BASE + "/files?id=" + encodeURIComponent(id), { headers: H() }); if (!r.ok) throw new Error("تعذّر جلب الملف"); return URL.createObjectURL(await r.blob()); }
     async function viewFile(id) { try { window.open(await fileUrl(id), "_blank", "noopener"); } catch (e) { alert(e.message); } }
     const thumbCache = {};
-    function hydrateThumbs() { el.querySelectorAll("img[data-fid]:not([src])").forEach((img) => { const id = img.dataset.fid; (thumbCache[id] ? Promise.resolve(thumbCache[id]) : fileUrl(id).then((u) => (thumbCache[id] = u))).then((u) => { img.src = u; }).catch(() => { img.alt = "تعذّر العرض"; }); }); }
+    const loadThumb = (img) => { const id = img.dataset.fid; (thumbCache[id] ? Promise.resolve(thumbCache[id]) : fileUrl(id).then((u) => (thumbCache[id] = u))).then((u) => { img.src = u; }).catch(() => { img.alt = "تعذّر العرض"; }); };
+    const thumbIO = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { thumbIO.unobserve(x.target); loadThumb(x.target); } }), { rootMargin: "200px" }) : null;
+    function hydrateThumbs() { el.querySelectorAll("img[data-fid]:not([src])").forEach((img) => (thumbIO ? thumbIO.observe(img) : loadThumb(img))); }
     function shrink(f) {
       return new Promise((res) => {
         if (!/^image\//.test(f.type) || f.size < 1.2e6) return res(f);
@@ -360,6 +394,7 @@
       if (d.attclose !== undefined) { S.att = null; return render(); }
       if (d.attview) return viewFile(d.attview);
       if (d.attdel) return delFile(d.attdel, d.atttype);
+      if (d.paste) return pasteCard(d.emp, d.paste);
       if (d.imptype) { S.imp = { type: d.imptype, rows: null, src: null, note: "" }; return render(); }
       if (d.impgo !== undefined) return impPaste();
       if (d.impcommit !== undefined) return impCommit(b);
@@ -385,6 +420,7 @@
       else if (t.id === "saFrom") { f.from = t.value; render(); } else if (t.id === "saTo") { f.to = t.value; render(); }
       else if (t.id === "saCt") { f.ct = t.value; render(); }
       else if ((t.id === "impCam" || t.id === "impFile") && t.files[0]) { const fl = t.files[0]; t.value = ""; impFile(fl); }
+      else if (t.dataset && t.dataset.up && t.dataset.emp && t.files.length) { const fs = [...t.files]; t.value = ""; attachTo(t.dataset.emp, t.dataset.up, fs); }
       else if (t.dataset && t.dataset.up && t.files.length) { const fs = [...t.files], ty = t.dataset.up, m = el.querySelector("#attMsg"); t.value = ""; if (m) m.textContent = "جارٍ الرفع…";
         addFiles(S.att, ty, fs).then((n) => { render(); const m2 = el.querySelector("#attMsg"); if (m2) m2.textContent = "أُرفق " + n + " ملف."; }).catch((e) => { const m2 = el.querySelector("#attMsg"); if (m2) m2.textContent = e.message; }); }
       else if (t.id === "saFile" && t.files[0]) {
