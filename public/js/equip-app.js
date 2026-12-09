@@ -48,7 +48,7 @@
     // الصفوف مع الأوراق والحسابات
     function all() {
       return (opt.rows() || []).filter((r) => r.np).map((r) => {
-        const d = docOf(r.np), tuvExp = d.expTuv || r.tuvExp || null, expIst = d.expIst || null;
+        const d = docOf(r.np), tuvExp = d.expTuv || r.tuvExp || null, expIst = d.expIst || r.istExp || null;
         return { ...r, np: String(r.np), opT: tr(OP, r.op), avT: tr(AV, r.avail), tsT: tr(TS, r.status), loc: tr(LC, r.loc), tuvExp, expIst, leftTuv: daysTo(tuvExp), leftIst: daysTo(expIst), files: d.files || {} };
       }).sort((a, b) => (a.leftTuv ?? 1e9) - (b.leftTuv ?? 1e9));
     }

@@ -191,6 +191,10 @@
         loc: { label: "الموقع", kw: ["الموقع", "location"] },
         act: { label: "آخر نشاط", kw: ["آخر نشاط", "اخر نشاط", "last activity"], type: "date" },
         action: { label: "الإجراء المطلوب", kw: ["الإجراء المطلوب", "required action"] },
+        type: { label: "نوع المعدة", kw: ["نوع المعدة", "equipment type"] },
+        istExp: { label: "انتهاء الاستمارة", kw: ["انتهاء الاستمارة", "انتهاء الاستماره", "انتهاء الرخصة", "registration expiry", "license expiry"], type: "date" },
+        inspNext: { label: "الفحص الدوري القادم", kw: ["الفحص القادم", "الفحص الدوري", "موعد الفحص", "next inspection"], type: "date" },
+        inspLast: { label: "آخر فحص", kw: ["آخر فحص", "اخر فحص", "last inspection"], type: "date" },
       },
       classes: { ready: C("جاهزة · TUV سارية", "done"), soon: C("TUV تنتهي قريباً", "active"), maint: C("فحص / صيانة / انتظار", "pending"), expired: C("TUV منتهية", "problem"), nocert: C("بلا شهادة TUV", "problem"), out: C("خارج الخدمة", "problem") },
       classify(t, r) {

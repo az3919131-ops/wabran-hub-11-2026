@@ -733,14 +733,21 @@
     const woAddOk = p.id === "assign" && canEditP("assign");
     if (tab === "woadd" && !woAddOk) tab = "overview";
     const eqDocs = p.id === "equipment";
-    if (eqDocs && !parse().tab && A) tab = "docs";
-    const tabs = (woAddOk ? [["woadd", "إضافة أوامر عمل"]] : []).concat(eqDocs ? [["docs", "سجل المعدات وأوراقها", A ? A.live.length : null]] : []).concat([["overview", "الصورة العامة"], ["analysis", "التحليل"]]).concat(p.id === "schedule" ? [] : [["late", "المتأخرة", A ? A.W(A.late) : null]]).concat([ ["all", "التقارير والتصدير", A ? A.W(A.rows) : null], ].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]));
+    if (eqDocs && S.eqDocs === undefined) { S.eqDocs = null; Store.get("equipdocs").then((v) => { S.eqDocs = v || { items: {} }; if (parse().app === "equipment") render(); }); }
+    const eqRows = eqDocs && ds && window.EqDash ? EqDash.rowsOf(ds, S.eqDocs) : null;
+    const eqLateN = eqRows ? eqRows.filter((r) => r.inspOver || (r.li != null && r.li < 0) || r.tuvSt === "exp" || r.tuvSt === "none").length : null;
+    const tabs = eqDocs ? [["overview", "الصورة العامة"], ["analysis", "التحليل"], ["late", "المتأخرة", eqLateN], ["docs", "التقارير والتصدير", eqRows ? eqRows.length : null]].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]) : (woAddOk ? [["woadd", "إضافة أوامر عمل"]] : []).concat([["overview", "الصورة العامة"], ["analysis", "التحليل"]]).concat(p.id === "schedule" ? [] : [["late", "المتأخرة", A ? A.W(A.late) : null]]).concat([ ["all", "التقارير والتصدير", A ? A.W(A.rows) : null], ].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]));
     let body = "";
     const needData = `<div class="panel empty"><h3>لم تُرفع بيانات ${esc(p.short)} بعد</h3><p>ارفع ملف Excel أو الصق الجدول من المنصة الأصلية لتظهر هنا اللوحة التحليلية، وتدخل المنصة في تقرير الفرع والمساعد.</p><button class="btn pri" data-go="${link(p.id, "data")}" type="button">تحديث البيانات</button></div>`;
     const stale = A && U.daysFrom(ds.asof) > 3 ? `<div class="note">آخر بيانات بتاريخ ${U.dmy(ds.asof)} (منذ ${U.days(U.daysFrom(ds.asof))}). ${DS.AUTO[p.id] ? "البوابة تسحب من المنصة الأصلية تلقائياً، والمنصة نفسها لم تُحدّث منذ ذلك التاريخ." : "ارفع آخر نسخة من «تحديث البيانات»."}</div>` : "";
 
     if (tab === "woadd") body = woAddView();
     else if (tab === "docs") body = A ? `<div id="eqMount"></div>` : needData;
+    else if (eqDocs && tab === "data") body = EqDash.syncPanel(canEditP(p.id)) + dataTab(p, A, ds);
+    else if (eqDocs && !A) body = `<div class="panel empty"><h3>لم تصل بيانات المعدات بعد</h3><p>منصة المعدات تحفظ بياناتها في متصفح الجهاز الذي تُدار منه. من «تحديث البيانات» اضغط «مزامنة الآن»، أو صدّر «جميع المعدات» Excel من المنصة وارفعه، ليظهر هنا داش بورد المعدات كاملاً.</p><button class="btn pri" data-go="${link(p.id, "data")}" type="button">تحديث البيانات</button></div>`;
+    else if (eqDocs && tab === "overview") body = stale + EqDash.overview(eqRows, ds, link);
+    else if (eqDocs && tab === "analysis") body = stale + EqDash.analysis(eqRows);
+    else if (eqDocs && tab === "late") body = stale + EqDash.late(eqRows, canExpP(p.id));
     else if (tab === "board") body = frame(p.url, p.name);
     else if (tab === "data") body = dataTab(p, A, ds);
     else if (!A) body = needData;
@@ -1077,6 +1084,11 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   document.addEventListener("click", async (ev) => {
+    const eqb = ev.target.closest("#eqSync,[data-eqlate]");
+    if (eqb && window.EqDash) {
+      if (eqb.id === "eqSync") { const m = $("#eqSyncMsg"); EqDash.sync({ msg: (t, c) => { const mm = $("#eqSyncMsg") || m; if (mm) { mm.textContent = t; mm.className = "msg " + (c || ""); } }, done: (val) => { S.ds.equipment = val; S.eqDocs = undefined; U.ls.set("ctxAt", 0); HUB.pushContext(); E = HUB.evaluateAll(); setTimeout(() => { location.hash = link("equipment", "overview"); render(); }, 900); } }); return; }
+      if (eqb.dataset.eqlate) { EqDash.exportLate(EqDash.rowsOf(S.ds.equipment, S.eqDocs), eqb.dataset.eqlate); return; }
+    }
     const t = ev.target.closest("[data-capre],[data-wolink],[data-schm],[data-pkcls],[data-logout],[data-dsprint],[data-dspng],[data-edcprint],[data-ddst],[data-ddexp],[data-hper],[data-dexp],[data-dlexp],[data-lexp],[data-dfreset],[data-lfreset],[data-licper],#syncNow,[data-dsf],[data-tpl],[data-dscsv],[data-dsclear],[data-dsparse],#dsCommit,#dsCancel,[data-go],[data-licf],[data-csv],[data-theme],#licCommit,#licCancel,#cardCommit,#cardCancel,#genSummary,#settingsBtn,#menuBtn");
     if (!t) return;
     if (t.dataset.capre) { try { sessionStorage.setItem("saPreset", t.dataset.capre); } catch (e) {} location.hash = link("safety"); return; }
