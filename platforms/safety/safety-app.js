@@ -70,8 +70,8 @@
     const H = () => (opt.headers ? opt.headers() : {});
     const canEdit = opt.canEdit !== false, canExport = opt.canExport !== false;
     const BASE = String(api).replace(/\/data(\?.*)?$/, "");
-    const S = { rows: [], asof: "", tab: "overview", f: { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }, pending: null, sort: "left", msg: "", imp: { type: "shared", rows: null, src: null, note: "" }, att: null };
-    try { const t = localStorage.getItem("sc_tab2"); if (t) S.tab = t; } catch (e) {}
+    const S = { rows: [], asof: "", tab: "overview", f: { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }, pending: null, sort: "left", msg: "", cf: {}, fit: true, imp: { type: "shared", rows: null, src: null, note: "" }, att: null };
+    try { const t = localStorage.getItem("sc_tab2"); if (t) S.tab = t; if (localStorage.getItem("sc_fit") === "0") S.fit = false; } catch (e) {}
     // فتح مباشر على قائمة مفلترة (من تنبيه الصفحة الرئيسية): "expired" أو "iqama-exp" أو "tuv-exp"
     if (opt.preset) { const k = opt.preset; if (k === "expired") S.f.st = "expired"; else if (/^(iqama|tuv|sceco)-/.test(k)) S.f.ct = k; S.tab = "report"; }
 
@@ -100,14 +100,48 @@
       return all().filter((c) => (!f.st || (f.st === "soon30" ? c.left >= 0 && c.left <= 30 : f.st === "notexp" ? c.left >= 0 : c.st === f.st))
         && (!f.grp || c.grp === f.grp) && (!f.rc || c.rc === f.rc)
         && (!f.from || c.exp >= f.from) && (!f.to || c.exp <= f.to)
-        && (!f.ct || ctMatch(c, f.ct))
+        && (!f.ct || ctMatch(c, f.ct)) && cfMatch(c)
         && (!q || [c.emp, c.name, c.iqama, c.badge, c.sap, c.remark].join(" ").toLowerCase().includes(q)));
     }
     // فلتر الإقامة/TUV: iqama-exp | iqama-30 | tuv-exp | tuv-30 | iqama-none | tuv-none
     function ctMatch(c, k) { const [t, w] = k.split("-"), l = t === "iqama" ? c.leftIqama : t === "sceco" ? c.leftSceco : c.leftTuv; return w === "exp" ? l != null && l < 0 : w === "30" ? l != null && l >= 0 && l <= 30 : l == null; }
     const CTF = { "iqama-exp": "إقامة منتهية", "iqama-30": "إقامة تنتهي خلال 30 يوماً", "iqama-none": "بلا تاريخ إقامة", "tuv-exp": "TUV منتهية", "tuv-30": "TUV تنتهي خلال 30 يوماً", "tuv-none": "بلا تاريخ TUV", "sceco-exp": "سكيكو منتهية", "sceco-30": "سكيكو تنتهي خلال 30 يوماً", "sceco-none": "بلا تاريخ سكيكو" };
+    /* ---------- فلتر لكل عمود (تحليل كالداشبورد) ---------- */
+    const LEFTF = { exp: "left", expIqama: "leftIqama", expTuv: "leftTuv", expSceco: "leftSceco" };
+    const DF = [["", "الكل"], ["exp", "منتهية"], ["w7", "خلال 7 أيام"], ["s30", "خلال 30 يوماً"], ["valid", "سارية"], ["none", "بلا تاريخ"]];
+    const COLS = [
+      { k: "i", h: "م" },
+      { k: "emp", h: "رقم الموظف", f: "text" }, { k: "name", h: "الاسم", f: "text" }, { k: "grp", h: "الفئة", f: "grp" },
+      { k: "iqama", h: "رقم الإقامة", f: "text" }, { k: "badge", h: "بطاقة المقاول", f: "text" }, { k: "sap", h: "SAP", f: "text" },
+      { k: "exp", h: "انتهاء عامل مشارك", f: "date" }, { k: "left", h: "الأيام المتبقية", f: "left" }, { k: "st", h: "الحالة", f: "st" },
+      { k: "expIqama", h: "انتهاء الإقامة", f: "date" }, { k: "expTuv", h: "انتهاء TUV", f: "date" }, { k: "expSceco", h: "انتهاء سكيكو", f: "date" },
+      { k: "remark", h: "ملاحظات", f: "text" }
+    ].concat(Object.keys(CT).map((t) => ({ k: "img:" + t, h: "صورة " + CT[t].label, f: "img" })));
+    const leftOf = (c, field) => c[LEFTF[field]];
+    function dMatch(d, l, v) { if (v === "none") return !d; if (!d || l == null) return false; return v === "exp" ? l < 0 : v === "w7" ? l >= 0 && l <= 7 : v === "s30" ? l >= 0 && l <= 30 : v === "valid" ? l >= 0 : v === "gt30" ? l > 30 : true; }
+    function cfOpts(col) {
+      if (col.f === "date") return DF;
+      if (col.f === "st") return [["", "الكل"]].concat(Object.entries(ST));
+      if (col.f === "grp") return [["", "الكل"]].concat([...new Set(S.rows.map((c) => grpOf(c.emp)))].sort().map((g) => [g, GRP[g] || g]));
+      if (col.f === "left") return [["", "الكل"], ["neg", "سالب (منتهية)"], ["30", "0 إلى 30"], ["gt30", "أكثر من 30"]];
+      if (col.f === "img") return [["", "الكل"], ["has", "مرفقة"], ["no", "بدون صورة"]];
+      return [];
+    }
+    function cfMatch(c) {
+      for (const k in S.cf) {
+        const v = S.cf[k]; if (!v) continue; const col = COLS.find((x) => x.k === k); if (!col) continue;
+        if (col.f === "text") { if (!String(c[k] ?? "").toLowerCase().includes(String(v).toLowerCase())) return false; }
+        else if (col.f === "grp") { if (c.grp !== v) return false; }
+        else if (col.f === "st") { if (c.st !== v) return false; }
+        else if (col.f === "date") { if (!dMatch(c[k], leftOf(c, k), v)) return false; }
+        else if (col.f === "left") { const l = c.left; if (l == null || (v === "neg" ? l >= 0 : v === "30" ? l < 0 || l > 30 : l <= 30)) return false; }
+        else if (col.f === "img") { const n = ((c.files || {})[k.slice(4)] || []).length; if (v === "has" ? !n : n) return false; }
+      }
+      return true;
+    }
+    function cfDesc() { return Object.keys(S.cf).filter((k) => S.cf[k]).map((k) => { const col = COLS.find((x) => x.k === k); if (!col) return ""; const v = S.cf[k], o = cfOpts(col).find((x) => x[0] === v); return col.h + ": " + (o ? o[1] : v); }).filter(Boolean); }
     function describe() {
-      const f = S.f, p = [];
+      const f = S.f, p = cfDesc();
       if (f.ct) p.push(CTF[f.ct]);
       if (f.st) p.push({ expired: "منتهية", week: "تنتهي خلال 7 أيام", soon30: "تنتهي خلال 30 يوماً", notexp: "سارية", valid: "سارية أكثر من 30 يوماً" }[f.st] || f.st);
       if (f.grp) p.push("الفئة: " + (GRP[f.grp] || f.grp));
@@ -196,9 +230,28 @@
       const fs = [...((ev.clipboardData && ev.clipboardData.files) || [])].filter((f) => /^image\/|pdf/.test(f.type));
       if (!fs.length) return; ev.preventDefault(); const p = pasteTo; pasteTo = null; attachTo(p.emp, p.type, fs);
     });
-    function table(list) {
-      const head = HEAD.concat(Object.keys(CT).map((t) => "صورة " + CT[t].label));
-      return `<div class="sa-tbl"><table class="sa-t"><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>
+    // لوحة تحليل الفلتر الحالي: لكل بطاقة شريط (منتهية / خلال 30 يوماً / سارية / بلا تاريخ) وتغطية الصور؛ كل جزء يضبط فلتر عموده
+    function dash(list) {
+      const n = list.length;
+      const cards = Object.keys(CT).map((t) => {
+        const k = CT[t].field, c = (v) => list.filter((x) => dMatch(x[k], leftOf(x, k), v)).length;
+        const e = c("exp"), s30 = c("s30"), ok = c("gt30"), none = c("none"), img = list.filter((x) => ((x.files || {})[t] || []).length).length;
+        const seg = (v, cls, l, val) => v ? `<button type="button" class="sa-seg ${cls}" style="flex:${v}" data-cfset="${k}|${val}" title="${l}: ${v}">${v}</button>` : "";
+        return `<div class="sa-dc"><div class="sa-dch"><b>${CT[t].label}</b><span class="sa-mut">${n ? Math.round(((n - e - none) / n) * 100) : 0}% سارية</span></div>
+          <div class="sa-segs">${seg(e, "bad", "منتهية", "exp")}${seg(s30, "warn", "خلال 30 يوماً", "s30")}${seg(ok, "ok", "سارية أكثر من 30 يوماً", "gt30")}${seg(none, "none", "بلا تاريخ", "none")}${n ? "" : '<span class="sa-mut">—</span>'}</div>
+          <div class="sa-dcl"><button type="button" data-cfset="${k}|exp"><i class="bad"></i>منتهية <b>${e}</b></button><button type="button" data-cfset="${k}|s30"><i class="warn"></i>خلال 30 <b>${s30}</b></button><button type="button" data-cfset="${k}|none"><i class="none"></i>بلا تاريخ <b>${none}</b></button></div>
+          <button type="button" class="sa-dci" data-cfset="img:${t}|no">الصور المرفقة <b>${img}</b> من ${n}${n - img ? ` · <u>${n - img} ناقصة</u>` : ""}</button></div>`;
+      }).join("");
+      const anyExp = list.filter((x) => Object.keys(CT).some((t) => dMatch(x[CT[t].field], leftOf(x, CT[t].field), "exp"))).length;
+      return `<div class="sa-dash"><div class="sa-dtot"><b>${n}</b><span>عامل في الفلتر</span><em>${anyExp} لديهم بطاقة منتهية</em></div>${cards}</div>`;
+    }
+    function table(list, withF) {
+      const sid = (k) => "cf-" + k.replace(":", "-");
+      const fr = withF ? `<tr class="sa-fr">${COLS.map((col) => `<th>${!col.f ? "" : col.f === "text"
+        ? `<input type="search" data-cf="${col.k}" id="${sid(col.k)}" class="${S.cf[col.k] ? "on" : ""}" value="${esc(S.cf[col.k] || "")}" placeholder="تصفية…" aria-label="تصفية ${esc(col.h)}">`
+        : `<select data-cf="${col.k}" id="${sid(col.k)}" class="${S.cf[col.k] ? "on" : ""}" aria-label="تصفية ${esc(col.h)}">${cfOpts(col).map(([k, l]) => `<option value="${esc(k)}" ${k === (S.cf[col.k] || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`}</th>`).join("")}</tr>` : "";
+      const head = COLS;
+      return `<div class="sa-tsc" aria-hidden="true"><div></div></div><div class="sa-tbl"><table class="sa-t${S.fit ? " fit" : ""}"><thead><tr>${COLS.map((c) => `<th>${c.h}</th>`).join("")}</tr>${fr}</thead><tbody>
         ${list.map((c, i) => `<tr><td>${i + 1}</td><td class="ltr">${esc(c.emp)}</td><td class="ltr sa-name">${esc(c.name)}</td><td>${esc(GRP[c.grp] || c.grp)}</td><td class="ltr">${esc(c.iqama)}</td><td class="ltr">${esc(c.badge)}</td><td class="ltr">${esc(c.sap)}</td><td>${dmy(c.exp)}</td><td>${c.left ?? "—"}</td><td><span class="pill ${SP[c.st]}">${ST[c.st]}</span></td>${dCell(c.expIqama, c.leftIqama)}${dCell(c.expTuv, c.leftTuv)}${dCell(c.expSceco, c.leftSceco)}<td>${esc(c.remark)}</td>
           ${Object.keys(CT).map((t) => cardCell(c, t)).join("")}</tr>`).join("") || `<tr><td colspan="${head.length}" class="sa-empty">لا نتائج مطابقة للفلاتر.</td></tr>`}</tbody></table></div>`;
     }
@@ -217,8 +270,8 @@
             <label>الإقامة / TUV / سكيكو${sel("saCt", f.ct, [["", "الكل"]].concat(Object.entries(CTF)))}</label>
           </div>
           <div class="sa-actions"><span class="sa-mut">${esc(describe())} — <b>${list.length}</b> بطاقة</span>
-            <span class="sa-btns">${canExport ? '<button class="btn pri" type="button" data-exp="xlsx">تصدير Excel</button><button class="btn" type="button" data-exp="csv">تصدير CSV</button><button class="btn" type="button" data-exp="print">طباعة / PDF</button>' : '<span class="sa-mut">التصدير غير متاح لصلاحيتك</span>'}<button class="btn" type="button" data-reset>مسح الفلاتر</button></span></div>
-        </div>${table(list)}`;
+            <span class="sa-btns">${canExport ? '<button class="btn pri" type="button" data-exp="xlsx">تصدير Excel</button><button class="btn" type="button" data-exp="csv">تصدير CSV</button><button class="btn" type="button" data-exp="print">طباعة / PDF</button><button class="btn sa-deckb" type="button" data-deck>عرض تقديمي</button>' : '<span class="sa-mut">التصدير غير متاح لصلاحيتك</span>'}<button class="btn" type="button" data-fit aria-pressed="${S.fit}">${S.fit ? "عرض الأعمدة كاملة" : "ملاءمة الأعمدة للصفحة"}</button><button class="btn" type="button" data-reset>مسح الفلاتر</button></span></div>
+        </div>${dash(list)}${table(list, true)}`;
     }
     function data() {
       const P = S.pending;
@@ -371,14 +424,130 @@
           ${I.src && ok === 1 ? `<label class="sa-chk"><input type="checkbox" id="impAttach" checked> إرفاق صورة البطاقة بملف العامل</label>` : ""}
           <div class="sa-btns"><button class="btn pri" type="button" data-impcommit ${ok ? "" : "disabled"}>حفظ ${ok} تاريخ</button><button class="btn" type="button" data-impclear>إلغاء</button></div>` : ""}</div>`;
     }
+
+    /* ---------- العرض التقديمي: غلاف، ملخص، ثم شريحة لكل عامل (الاسم أعلى وصور بطاقاته أسفل)، وختام ---------- */
+    async function deck(list) {
+      if (!list.length) return toast("لا يوجد عمال في الفلتر الحالي لعرضهم.");
+      if (list.length > 150 && !confirm("العرض سيضم " + list.length + " عاملاً (شريحة لكل عامل). يُفضّل تضييق الفلتر. متابعة؟")) return;
+      const w = window.open("", "_blank"); if (!w) return toast("اسمح بالنوافذ المنبثقة لفتح العرض التقديمي.");
+      w.document.write('<!doctype html><html dir="rtl"><meta charset="utf-8"><title>تجهيز العرض…</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0F2537;color:#F7F3EE;font:600 18px Tahoma,sans-serif"><p id="p">جارٍ تجهيز العرض التقديمي…</p></body></html>');
+      const ids = []; list.forEach((c) => Object.keys(CT).forEach((t) => { const f = ((c.files || {})[t] || [])[0]; if (f && /^image\//.test(f.type) && !thumbCache[f.id]) ids.push(f.id); }));
+      let done = 0; const q = ids.slice();
+      const pr = () => { try { w.document.getElementById("p").textContent = "جارٍ تحميل صور البطاقات… " + done + " / " + ids.length; } catch (e) {} };
+      async function job() { while (q.length) { const id = q.shift(); try { thumbCache[id] = await fileUrl(id); } catch (e) {} done++; pr(); } }
+      pr(); await Promise.all([0, 1, 2, 3, 4, 5].map(job));
+      const logo = new URL(opt.logo || "img/wabran-logo.png", location.href).href;
+      // صفحة مستقلة (Blob) حتى تعمل أزرار التنقل والطباعة في كل المتصفحات
+      w.location.replace(URL.createObjectURL(new Blob([deckHtml(list, logo)], { type: "text/html;charset=utf-8" })));
+    }
+    function deckHtml(list, logo) {
+      const T = Object.keys(CT), N = list.length, date = dmy(iso(today()));
+      const stOf = (d, l) => !d ? ["none", "بلا تاريخ"] : l < 0 ? ["bad", "منتهية منذ " + -l + " يوم"] : l <= 30 ? ["warn", "متبقٍ " + l + " يوم"] : ["ok", "سارية · متبقٍ " + l + " يوم"];
+      const worst = (c) => { const ls = T.map((t) => c[CT[t].field] ? leftOf(c, CT[t].field) : null).filter((x) => x != null); if (!ls.length) return ["none", "لا تواريخ مسجلة"]; const m = Math.min(...ls); return m < 0 ? ["bad", "لديه بطاقة منتهية"] : m <= 30 ? ["warn", "بطاقة تنتهي قريباً"] : ["ok", "كل البطاقات سارية"]; };
+      const ini = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+      const sec = (k) => `<svg viewBox="0 0 24 24" width="${k}" height="${k}" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#F37021"/></svg>`;
+      const brand = `<div class="brand"><span class="lg"><img src="${esc(logo)}" alt=""></span><span class="bt"><b>شركة ناصر مانع الوبران وشركاه</b><small>مقاول مشاريع قطاع الطاقة · فرع نجران</small></span></div>
+        <div class="brand2">${sec(26)}<span class="bt"><b>السعودية للطاقة</b><small>مشاريع منطقة نجران</small></span></div>`;
+      let n = 0; const total = N + 3;
+      const frame = (cls, body) => { n++; return `<section class="sl ${cls}"><header class="hd">${brand}</header><div class="bd">${body}</div><footer class="ft"><span>تقرير بطاقات السلامة والتصاريح · ${date}</span><b>Project manager &nbsp;Eng &nbsp;Ahmed Zahran</b><span class="pg">${n} / ${total}</span></footer></section>`; };
+      // إحصاء لكل نوع
+      const stat = T.map((t) => { const k = CT[t].field, c = (v) => list.filter((x) => dMatch(x[k], leftOf(x, k), v)).length; return { t, l: CT[t].label, e: c("exp"), s: c("s30"), ok: c("gt30"), none: c("none"), img: list.filter((x) => ((x.files || {})[t] || []).length).length }; });
+      const expW = list.filter((x) => T.some((t) => dMatch(x[CT[t].field], leftOf(x, CT[t].field), "exp"))).length;
+      const totE = stat.reduce((a, x) => a + x.e, 0), totS = stat.reduce((a, x) => a + x.s, 0), miss = stat.reduce((a, x) => a + (N - x.img), 0);
+      const grps = [...new Set(list.map((c) => c.grp))].map((g) => ({ g, n: list.filter((c) => c.grp === g).length, e: list.filter((c) => c.grp === g && T.some((t) => dMatch(c[CT[t].field], leftOf(c, CT[t].field), "exp"))).length })).sort((a, b) => b.n - a.n).slice(0, 7);
+      // الغلاف
+      n++;
+      const cover = `<section class="sl cover"><div class="cv-bg">${window.NJ ? NJ.scene("deck") : ""}</div><div class="cv">
+          <div class="cv-top">${brand}</div>
+          <p class="kick">إدارة الموارد البشرية والسلامة · فرع نجران</p>
+          <h1>تقرير بطاقات السلامة<br>والتصاريح للعمالة</h1>
+          <p class="cv-f">${esc(describe())}</p>
+          <div class="cv-k"><span><b>${N}</b>عامل</span><span><b>${totE}</b>بطاقة منتهية</span><span><b>${totS}</b>تنتهي خلال 30 يوماً</span><span><b>${date}</b>تاريخ التقرير</span></div>
+          <p class="cv-by">إعداد: <b>Project manager &nbsp;Eng &nbsp;Ahmed Zahran</b></p></div></section>`;
+      // الملخص
+      const summary = frame("sum", `<h2>الملخص التنفيذي</h2><p class="lead">${esc(describe())} — ${N} عامل، منهم <b>${expW}</b> لديهم بطاقة منتهية واحدة على الأقل.</p>
+        <div class="kp"><div><b>${N}</b><span>إجمالي العمال</span></div><div class="bad"><b>${totE}</b><span>بطاقات منتهية</span></div><div class="warn"><b>${totS}</b><span>تنتهي خلال 30 يوماً</span></div><div class="none"><b>${miss}</b><span>صور بطاقات ناقصة</span></div></div>
+        <div class="two"><div class="box"><h3>حالة كل بطاقة</h3>${stat.map((x) => { const tt = Math.max(1, N); return `<div class="row"><span class="rl">${x.l}</span><span class="bar">${[["bad", x.e], ["warn", x.s], ["ok", x.ok], ["none", x.none]].map(([c, v]) => v ? `<i class="${c}" style="width:${(v / tt) * 100}%">${v}</i>` : "").join("")}</span></div>`; }).join("")}
+          <p class="lg2"><i class="bad"></i>منتهية <i class="warn"></i>خلال 30 يوماً <i class="ok"></i>سارية <i class="none"></i>بلا تاريخ</p></div>
+          <div class="box"><h3>حسب الجنسية</h3><table>${grps.map((g) => `<tr><td>${esc(GRP[g.g] || g.g)}</td><td><span class="hb"><i style="width:${(g.n / Math.max(1, grps[0].n)) * 100}%"></i></span></td><td class="nm">${g.n}</td><td class="nm r">${g.e ? g.e + " منتهية" : ""}</td></tr>`).join("")}</table></div></div>`);
+      // شرائح العمال
+      const slides = list.map((c) => {
+        const [wc, wl] = worst(c);
+        const tiles = T.map((t) => { const k = CT[t].field, d = c[k], l = leftOf(c, k), [sc, sl] = stOf(d, l), f = ((c.files || {})[t] || [])[0], u = f && thumbCache[f.id];
+          return `<div class="tile ${sc}"><div class="tl"><b>${CT[t].label}</b><span class="dot"></span></div>
+            <div class="im">${u ? `<img src="${u}" alt="${esc(CT[t].label)}">` : f ? `<span class="ph">📄<small>مستند مرفق: ${esc(f.name)}</small></span>` : `<span class="ph">لم تُرفق صورة</span>`}</div>
+            <div class="tf"><span>تاريخ الانتهاء<b>${d ? dmy(d) : "—"}</b></span><em class="pl ${sc}">${sl}</em></div></div>`; }).join("");
+        return frame("wk", `<div class="who"><span class="av">${esc(ini(c.name))}</span><div class="wn"><h2 dir="auto">${esc(c.name || "—")}</h2>
+            <p><span>رقم الموظف <b dir="ltr">${esc(c.emp)}</b></span><span>الجنسية <b>${esc(GRP[c.grp] || c.grp)}</b></span>${c.iqama ? `<span>الإقامة <b dir="ltr">${esc(c.iqama)}</b></span>` : ""}${c.sap ? `<span>SAP <b dir="ltr">${esc(c.sap)}</b></span>` : ""}${c.badge ? `<span>بطاقة المقاول <b dir="ltr">${esc(c.badge)}</b></span>` : ""}</p></div>
+            <em class="pl big ${wc}">${wl}</em></div>
+          <div class="tiles">${tiles}</div>${c.remark ? `<p class="rm">ملاحظة: <span dir="auto">${esc(c.remark)}</span></p>` : ""}`);
+      }).join("");
+      const close = frame("end", `<div class="endc">${sec(64)}<h2>التوصيات</h2><ul>
+          ${totE ? `<li>تجديد <b>${totE}</b> بطاقة منتهية لدى <b>${expW}</b> عامل قبل دخولهم مواقع العمل.</li>` : "<li>لا توجد بطاقات منتهية في هذا الفلتر.</li>"}
+          ${totS ? `<li>جدولة تجديد <b>${totS}</b> بطاقة تنتهي خلال 30 يوماً.</li>` : ""}
+          ${miss ? `<li>استكمال <b>${miss}</b> صورة بطاقة ناقصة في منصة بطاقات السلامة.</li>` : "<li>كل صور البطاقات مكتملة.</li>"}
+        </ul><p class="sig">Project manager &nbsp;Eng &nbsp;Ahmed Zahran</p></div>`);
+      const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0A1622;font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;color:#1E293B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .stage{position:fixed;inset:0 0 56px;display:grid;place-items:center;overflow:hidden}.sl{position:absolute;width:1280px;height:720px;background:#fff;overflow:hidden;display:none;box-shadow:0 30px 80px rgba(0,0,0,.45)}.sl.on{display:block}
+        .hd{height:86px;background:#0F2537;display:flex;align-items:center;justify-content:space-between;padding:0 40px;border-bottom:4px solid #F37021}
+        .brand,.brand2{display:flex;align-items:center;gap:14px;color:#F7F3EE}.lg{width:58px;height:52px;border-radius:10px;background:#fff;display:grid;place-items:center;padding:5px}.lg img{max-width:100%;max-height:100%}
+        .bt{display:flex;flex-direction:column;line-height:1.3}.bt b{font-size:18px}.bt small{font-size:12.5px;color:#C89B6E}.brand2{direction:rtl;padding-inline-start:16px;border-inline-start:1px solid rgba(247,243,238,.25)}
+        .bd{position:absolute;inset:86px 0 44px;padding:26px 44px}.ft{position:absolute;inset:auto 0 0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;background:#F7F3EE;border-top:1px solid #E6DCCD;font-size:13px;color:#475569}.ft b{direction:ltr;color:#0F2537}.pg{direction:ltr;font-variant-numeric:tabular-nums}
+        h2{margin:0;font-size:30px;color:#0F2537}.lead{font-size:17px;color:#475569;margin:6px 0 18px}
+        .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.kp div{border-radius:14px;padding:16px 20px;background:#F7F3EE;border-inline-start:6px solid #0F2537}.kp b{display:block;font-size:40px;line-height:1.1;color:#0F2537}.kp span{font-size:14px;color:#475569}
+        .kp .bad{border-color:#C62B22}.kp .bad b{color:#C62B22}.kp .warn{border-color:#F37021}.kp .warn b{color:#D95E16}.kp .none{border-color:#94A3B8}
+        .two{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-top:18px}.box{border:1px solid #E2E8F0;border-radius:14px;padding:14px 18px}.box h3{margin:0 0 10px;font-size:17px;color:#0F2537}
+        .row{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;margin:9px 0}.rl{font-weight:600}.bar{display:flex;height:26px;border-radius:7px;overflow:hidden;background:#EEF2F6}.bar i{display:grid;place-items:center;color:#fff;font-style:normal;font-size:12.5px;font-weight:700;min-width:22px}
+        i.bad{background:#C62B22}i.warn{background:#F37021}i.ok{background:#0E8A5F}i.none{background:#94A3B8}.lg2{font-size:12.5px;color:#475569;margin:10px 0 0}.lg2 i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 10px 0 4px;vertical-align:middle}
+        table{width:100%;border-collapse:collapse;font-size:14px}td{padding:6px 4px;border-bottom:1px solid #EEF2F6}.hb{display:block;height:10px;background:#EEF2F6;border-radius:5px;overflow:hidden;min-width:120px}.hb i{display:block;height:100%;background:#C89B6E}.nm{font-weight:700;text-align:center}.r{color:#C62B22;font-weight:600;font-size:12.5px}
+        .who{display:flex;align-items:center;gap:18px;padding-bottom:16px;border-bottom:2px solid #F7F3EE}.av{width:74px;height:74px;border-radius:50%;background:linear-gradient(135deg,#0F2537,#1A3550);color:#F7F3EE;display:grid;place-items:center;font-size:26px;font-weight:700;border:3px solid #C89B6E;flex:none}
+        .wn{flex:1;min-width:0}.wn h2{font-size:32px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wn p{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:#64748B}.wn p b{color:#1E293B;margin-inline-start:6px}
+        .pl{font-style:normal;border-radius:99px;padding:3px 12px;font-size:13px;font-weight:600;white-space:nowrap}.pl.big{font-size:16px;padding:8px 18px}.pl.bad{background:#FDE4E2;color:#B42318}.pl.warn{background:#FEF0D6;color:#A15C00}.pl.ok{background:#D9F5EA;color:#057A55}.pl.none{background:#EEF2F6;color:#64748B}
+        .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:18px}.tile{border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;border-top:5px solid #94A3B8}.tile.bad{border-top-color:#C62B22}.tile.warn{border-top-color:#F37021}.tile.ok{border-top-color:#0E8A5F}
+        .tl{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;font-size:16px;color:#0F2537}.dot{width:10px;height:10px;border-radius:50%;background:#94A3B8}.bad .dot{background:#C62B22}.warn .dot{background:#F37021}.ok .dot{background:#0E8A5F}
+        .im{height:236px;margin:0 12px;border-radius:10px;background:#F7F3EE;display:grid;place-items:center;overflow:hidden}.im img{max-width:100%;max-height:100%;object-fit:contain}.ph{color:#94A3B8;font-size:15px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:10px}.ph small{font-size:12px}
+        .tf{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding:10px 14px 12px}.tf span{display:flex;flex-direction:column;font-size:12px;color:#64748B}.tf b{font-size:17px;color:#1E293B}
+        .rm{margin:14px 0 0;padding:9px 14px;border-radius:10px;background:#FEF6EE;color:#7C4A1E;font-size:14px}
+        .cover{background:#0F2537;color:#F7F3EE}.cv-bg{position:absolute;inset:0;opacity:.95}.cv-bg svg{width:100%;height:100%}.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,37,55,.15),rgba(15,37,55,.92) 62%)}
+        .cv{position:absolute;inset:0;z-index:2;padding:46px 60px;display:flex;flex-direction:column;align-items:flex-start}.cv-top{display:flex;gap:24px;align-items:center;margin-bottom:auto}.kick{color:#F37021;font-weight:600;font-size:18px;margin:0 0 8px}
+        .cover h1{font-size:58px;line-height:1.15;margin:0;color:#fff}.cv-f{font-size:18px;color:#C89B6E;margin:14px 0 22px;max-width:760px}.cv-k{display:flex;gap:12px;flex-wrap:wrap}.cv-k span{background:rgba(247,243,238,.08);border:1px solid rgba(247,243,238,.18);border-radius:14px;padding:10px 18px;font-size:14px;color:#D7DEE6;display:flex;flex-direction:column}.cv-k b{font-size:28px;color:#fff;line-height:1.2}
+        .cv-by{margin:26px 0 0;font-size:14px;color:#9DB0C3}.cv-by b{direction:ltr;display:inline-block;color:#F7F3EE}
+        .endc{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.endc ul{font-size:20px;line-height:2;text-align:right;margin:14px 0}.endc b{color:#C62B22}.sig{direction:ltr;font-weight:700;font-size:18px;color:#0F2537;border-top:3px solid #F37021;padding-top:12px}
+        .ctl{position:fixed;inset:auto 0 0;height:56px;display:flex;align-items:center;justify-content:center;gap:8px;background:#0F2537;color:#F7F3EE;font-size:14px}.ctl button{background:#1A3550;color:#F7F3EE;border:1px solid #2B4A6B;border-radius:8px;padding:7px 14px;font:inherit;cursor:pointer}.ctl button:hover{border-color:#F37021}.ctl .pri{background:#F37021;border-color:#F37021}.ctl span{min-width:80px;text-align:center;font-variant-numeric:tabular-nums}
+        @media print{.ctl{display:none}.stage{position:static;display:block}.sl{position:relative;display:block!important;transform:none!important;box-shadow:none;break-after:page;page-break-after:always}html,body{background:#fff;height:auto}}`;
+      const js = `(function(){var s=[].slice.call(document.querySelectorAll('.sl')),i=0,c=document.getElementById('cn');
+        function fit(){var k=Math.min(innerWidth/1300,(innerHeight-70)/740);s.forEach(function(x){x.style.transform='scale('+k+')'})}
+        function go(n){i=Math.max(0,Math.min(s.length-1,n));s.forEach(function(x,j){x.classList.toggle('on',j===i)});c.textContent=(i+1)+' / '+s.length}
+        document.getElementById('nx').onclick=function(){go(i+1)};document.getElementById('pv').onclick=function(){go(i-1)};
+        document.getElementById('fs').onclick=function(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()};
+        document.getElementById('pr').onclick=function(){print()};
+        addEventListener('keydown',function(e){if(e.key==='ArrowLeft'||e.key===' '||e.key==='PageDown')go(i+1);else if(e.key==='ArrowRight'||e.key==='PageUp')go(i-1);else if(e.key==='Home')go(0);else if(e.key==='End')go(s.length-1)});
+        addEventListener('resize',fit);fit();go(0)})()`;
+      return `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>تقرير بطاقات السلامة · ${date}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>${css}</style></head>
+        <body><main class="stage">${cover}${summary}${slides}${close}</main>
+        <nav class="ctl"><button id="pv" type="button">→ السابق</button><span id="cn"></span><button id="nx" type="button">التالي ←</button><button id="fs" type="button">ملء الشاشة</button><button id="pr" class="pri" type="button">طباعة / حفظ PDF</button></nav>
+        <script>${js}<\/script></body></html>`;
+    }
     function render() {
       const A = all();
+      const tb0 = el.querySelector(".sa-tbl"), keep = tb0 ? [tb0.scrollLeft, tb0.scrollTop] : null;
+      const ae = document.activeElement, fid = ae && el.contains(ae) && ae.id && ae.dataset.cf ? ae.id : null, sel = fid && ae.selectionStart != null ? ae.selectionStart : null;
       const tabs = [["overview", "الصورة العامة"], ["report", "التقارير والتصدير", filtered().length]].concat(canEdit ? [["data", "تحديث البيانات"]] : []);
       if (S.tab === "data" && !canEdit) S.tab = "overview";
       el.innerHTML = `<div class="sa">${S.msg && S.tab !== "data" ? `<div class="note">${esc(S.msg)}</div>` : ""}
         <div class="sa-tabs" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${S.tab === k}">${l}${n != null ? ` <span class="count">${n}</span>` : ""}</button>`).join("")}</div>
         <div>${S.tab === "report" ? report() : S.tab === "data" ? data() : overview()}</div>
         <p class="sa-mut sa-foot">${A.length} بطاقة · آخر تحديث ${dmy(S.asof)}</p></div>${S.att ? attModal() : ""}`;
+      el.querySelectorAll(".sa-tsc").forEach((top) => {
+        const tb = top.nextElementSibling; if (!tb) return; const inner = top.firstElementChild;
+        const fitW = () => { inner.style.width = tb.scrollWidth + "px"; top.hidden = tb.scrollWidth <= tb.clientWidth + 2; };
+        fitW(); setTimeout(fitW, 300);
+        let lock = false; top.addEventListener("scroll", () => { if (lock) { lock = false; return; } lock = true; tb.scrollLeft = top.scrollLeft; });
+        tb.addEventListener("scroll", () => { if (lock) { lock = false; return; } lock = true; top.scrollLeft = tb.scrollLeft; });
+      });
+      const tb1 = el.querySelector(".sa-tbl"); if (keep && tb1) { tb1.scrollLeft = keep[0]; tb1.scrollTop = keep[1]; const top = tb1.previousElementSibling; if (top && top.classList.contains("sa-tsc")) top.scrollLeft = keep[0]; }
+      if (fid) { const i = el.querySelector("#" + fid); if (i) { i.focus({ preventScroll: true }); if (sel != null && i.setSelectionRange) try { i.setSelectionRange(sel, sel); } catch (e) {} } }
       hydrateThumbs();
     }
     function setTab(t) { S.tab = t; try { localStorage.setItem("sc_tab2", t); } catch (e) {} render(); }
@@ -402,7 +571,10 @@
       if (d.grp) { S.f = { st: "", q: "", grp: d.grp, rc: "", from: "", to: "", ct: "" }; return setTab("report"); }
       if (d.month) { const [y, m] = d.month.split("-").map(Number); S.f = { st: "notexp", q: "", grp: "", rc: "", from: d.month + "-01", to: iso(new Date(y, m, 0)), ct: "" }; return setTab("report"); }
       if (d.st !== undefined) { S.f.st = d.st; return render(); }
-      if (d.reset !== undefined) { S.f = { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }; return render(); }
+      if (d.reset !== undefined) { S.f = { st: "", q: "", grp: "", rc: "", from: "", to: "", ct: "" }; S.cf = {}; return render(); }
+      if (d.cfset) { const [k, v] = d.cfset.split("|"); S.cf = { ...S.cf, [k]: S.cf[k] === v ? "" : v }; if (S.tab !== "report") return setTab("report"); return render(); }
+      if (d.fit !== undefined) { S.fit = !S.fit; try { localStorage.setItem("sc_fit", S.fit ? "1" : "0"); } catch (e) {} return render(); }
+      if (d.deck !== undefined) return deck(filtered());
       if (d.exp && !canExport) return;
       if (d.exp) { const list = filtered(); return d.exp === "xlsx" ? exportXlsx(list) : d.exp === "csv" ? exportCsv(list) : printReport(list); }
       if (d.cancel !== undefined) { S.pending = null; return render(); }
@@ -419,6 +591,7 @@
       if (t.id === "saGrp") { f.grp = t.value; render(); } else if (t.id === "saRc") { f.rc = t.value; render(); }
       else if (t.id === "saFrom") { f.from = t.value; render(); } else if (t.id === "saTo") { f.to = t.value; render(); }
       else if (t.id === "saCt") { f.ct = t.value; render(); }
+      else if (t.tagName === "SELECT" && t.dataset.cf) { S.cf = { ...S.cf, [t.dataset.cf]: t.value }; render(); }
       else if ((t.id === "impCam" || t.id === "impFile") && t.files[0]) { const fl = t.files[0]; t.value = ""; impFile(fl); }
       else if (t.dataset && t.dataset.up && t.dataset.emp && t.files.length) { const fs = [...t.files]; t.value = ""; attachTo(t.dataset.emp, t.dataset.up, fs); }
       else if (t.dataset && t.dataset.up && t.files.length) { const fs = [...t.files], ty = t.dataset.up, m = el.querySelector("#attMsg"); t.value = ""; if (m) m.textContent = "جارٍ الرفع…";
@@ -431,6 +604,7 @@
       }
     });
     el.addEventListener("input", (ev) => {
+      if (ev.target.tagName === "INPUT" && ev.target.dataset.cf) { S.cf = { ...S.cf, [ev.target.dataset.cf]: ev.target.value }; return render(); }
       if (ev.target.id !== "saQ") return;
       S.f.q = ev.target.value; render(); const i = el.querySelector("#saQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
     });
