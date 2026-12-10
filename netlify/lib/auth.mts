@@ -103,13 +103,19 @@ export async function currentUser(req: Request): Promise<User | null> {
   const u = (await getUsers()).find((x) => x.id === uid);
   return u && u.active ? u : null;
 }
-export const level = (u: User | null, p: string | null) => (!u ? "none" : u.role === "admin" || p == null ? "edit" : (u.access || {})[p] || "none");
+// صلاحيات المستخدم؛ المنصات المضافة بعد إنشاء الحساب: منصة المعدات تأخذ مستوى «بطاقات السلامة» ما لم يحدد المدير غيره
+export function accessOf(u: User): Record<string, string> {
+  const raw = u.access || {}, acc: Record<string, string> = { ...all("none"), ...raw };
+  if (!("equipment" in raw)) acc.equipment = raw.safety || (ROLES[u.role] && ROLES[u.role].access.equipment) || "none";
+  return acc;
+}
+export const level = (u: User | null, p: string | null) => (!u ? "none" : u.role === "admin" || p == null ? "edit" : accessOf(u)[p] || "none");
 export const can = (u: User | null, cap: string) => !!u && (u.role === "admin" || (u.caps || []).includes(cap));
 export const hasPlatform = (u: User | null, p: string | null) => level(u, p) !== "none";
 export const canEdit = (u: User | null, p: string | null) => level(u, p) === "edit";
 export const publicUser = (u: User) => ({
   id: u.id, email: u.email, name: u.name, role: u.role, roleLabel: ROLES[u.role]?.label || u.role,
-  access: u.role === "admin" ? ROLES.admin.access : { ...all("none"), ...(u.access || {}) },
+  access: u.role === "admin" ? ROLES.admin.access : accessOf(u),
   caps: u.role === "admin" ? CAPS : u.caps || [], active: u.active, createdAt: u.createdAt, lastLogin: u.lastLogin || null,
 });
 
