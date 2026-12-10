@@ -9,7 +9,8 @@ import { useLang } from '../i18n';
 import { DATA_QUALITY, DOC_TYPE, INSP_KIND, INSP_RESULT, MAINT_TYPE, OP_STATUS, SEVERITY } from '../i18n/labels';
 import { requiredActionKey } from '../lib/tuv';
 import { useApp } from '../store/AppProvider';
-import { ACTION_TEXT } from './EquipmentListPage';
+import { ACTION_TEXT, FiveStatuses, LastLocation } from './EquipmentListPage';
+import { EquipmentDocBoxes } from '../components/shared/DocBox';
 
 type Tab = 'overview' | 'tuv' | 'maintenance' | 'location' | 'documents' | 'timeline';
 
@@ -102,6 +103,15 @@ export default function EquipmentProfilePage() {
       </div>
 
       <div className="mt-4">
+        {tab === 'overview' && (
+          <div className="mb-4 space-y-3">
+            <Card className="p-4">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><LastLocation v={v} /></div>
+              <FiveStatuses v={v} />
+            </Card>
+            <EquipmentDocBoxes view={v} />
+          </div>
+        )}
         {tab === 'overview' && (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card>
@@ -269,6 +279,7 @@ export default function EquipmentProfilePage() {
           </div>
         )}
 
+        {tab === 'documents' && <div className="mb-4"><EquipmentDocBoxes view={v} /></div>}
         {tab === 'documents' && (
           <Card>
             <CardHeader title={tr('المستندات والأرشيف', 'Documents & archive')} actions={can('upload_documents') && <Button size="sm" variant="brand" onClick={() => setDlg('doc')}><Upload className="h-3.5 w-3.5" />{tr('رفع مستند', 'Upload')}</Button>} />
@@ -323,6 +334,7 @@ function SafetyCard({ equipmentId, issues }: { equipmentId: string; issues: impo
   const [sev, setSev] = useState<'critical' | 'major' | 'minor'>('major');
   const [closing, setClosing] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [evidence, setEvidence] = useState('');
   return (
     <Card>
       <CardHeader title={tr('ملاحظات السلامة', 'Safety issues')} subtitle={tr('ملاحظة حرجة مفتوحة = Safety Hold: لا يمكن تحويل المعدة لحالة جاهزة قبل إغلاقها.', 'An open critical issue = Safety Hold: the equipment cannot be set to ready until it is closed.')} />
@@ -331,10 +343,10 @@ function SafetyCard({ equipmentId, issues }: { equipmentId: string; issues: impo
           <div key={s.id} className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm">
             <Badge tone={s.severity === 'critical' ? 'red' : s.severity === 'major' ? 'orange' : 'gray'}>{lbl(SEVERITY, s.severity)}</Badge>
             <Badge tone={s.status === 'open' ? 'red' : 'green'}>{s.status === 'open' ? tr('مفتوحة', 'Open') : tr('مغلقة', 'Closed')}</Badge>
-            <span className="min-w-0 flex-1">{s.description}{s.closure_note ? ` — ${s.closure_note}` : ''}</span>
+            <span className="min-w-0 flex-1">{s.description}{s.closure_note ? ` — ${s.closure_note}` : ''}<span className="block text-[11px] text-slate-500">{tr('فتحها', 'Opened by')}: <span className="ltr">{s.reported_by ?? '—'}</span>{s.status === 'closed' && <> · {tr('أغلقها', 'Closed by')}: <span className="ltr">{s.closed_by ?? '—'}</span> {s.closed_at ? dateTime(s.closed_at) : ''}{s.closure_evidence ? ` · ${tr('الدليل', 'Evidence')}: ${s.closure_evidence}` : ''}</>}</span></span>
             <span className="text-xs text-slate-400">{dateTime(s.reported_at)}</span>
             {s.status === 'open' && can('manage_safety') && (closing === s.id ? (
-              <div className="flex w-full gap-2"><Input placeholder={tr('ملاحظة الإغلاق', 'Closure note')} value={note} onChange={(e) => setNote(e.target.value)} /><Button size="sm" variant="success" disabled={!note.trim()} onClick={async () => { await save('safety_issues', { id: s.id, status: 'closed', closed_at: new Date().toISOString(), closed_by: user?.email ?? null, closure_note: note }, { audit: 'safety_issue_closed' }); setClosing(null); setNote(''); toast(tr('تم إغلاق الملاحظة', 'Issue closed')); }}>{tr('تأكيد الإغلاق', 'Confirm')}</Button></div>
+              <div className="flex w-full flex-wrap gap-2"><Input className="min-w-40 flex-1" placeholder={tr('ملاحظة الإغلاق (ما الذي عولج)', 'Closure note (what was fixed)')} value={note} onChange={(e) => setNote(e.target.value)} /><Input className="min-w-40 flex-1" placeholder={tr('دليل المعالجة (مرجع / صورة / تقرير)', 'Evidence of the fix (reference / photo / report)')} value={evidence} onChange={(e) => setEvidence(e.target.value)} /><Button size="sm" variant="success" disabled={!note.trim() || !evidence.trim()} onClick={async () => { try { await save('safety_issues', { id: s.id, status: 'closed', closed_at: new Date().toISOString(), closed_by: user?.email ?? null, closure_note: note.trim(), closure_evidence: evidence.trim() }, { audit: 'safety_issue_closed' }); setClosing(null); setNote(''); setEvidence(''); toast(tr('أُغلقت الملاحظة وارتفع سبب المنع. إعادة الجاهزية قرار منفصل من المخوّل.', 'Closed — the hold reason is lifted. Returning to ready is a separate authorised decision.')); } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); } }}>{tr('تأكيد الإغلاق', 'Confirm')}</Button></div>
             ) : <Button size="sm" variant="outline" onClick={() => setClosing(s.id)}>{tr('إغلاق', 'Close')}</Button>)}
           </div>
         ))}
@@ -344,7 +356,7 @@ function SafetyCard({ equipmentId, issues }: { equipmentId: string; issues: impo
         <div className="grid grid-cols-1 gap-2 border-t border-slate-100 p-3 sm:grid-cols-[auto_1fr_auto]">
           <Select value={sev} onChange={(e) => setSev(e.target.value as typeof sev)} className="sm:w-32"><option value="critical">{tr('حرج', 'Critical')}</option><option value="major">{tr('مهم', 'Major')}</option><option value="minor">{tr('بسيط', 'Minor')}</option></Select>
           <Textarea rows={1} placeholder={tr('وصف الملاحظة', 'Issue description')} value={desc} onChange={(e) => setDesc(e.target.value)} />
-          <Button variant="danger" disabled={!desc.trim()} onClick={async () => { await save('safety_issues', { equipment_id: equipmentId, severity: sev, status: 'open', description: desc.trim(), reported_at: new Date().toISOString() }, { audit: 'safety_issue_opened' }); setDesc(''); toast(tr('سُجلت الملاحظة', 'Issue logged')); }}>{tr('تسجيل ملاحظة', 'Log issue')}</Button>
+          <Button variant="danger" disabled={!desc.trim()} onClick={async () => { await save('safety_issues', { equipment_id: equipmentId, severity: sev, status: 'open', description: desc.trim(), reported_at: new Date().toISOString(), reported_by: user?.email ?? null }, { audit: 'safety_issue_opened' }); setDesc(''); toast(tr('سُجلت الملاحظة', 'Issue logged')); }}>{tr('تسجيل ملاحظة', 'Log issue')}</Button>
         </div>
       )}
     </Card>

@@ -32,6 +32,7 @@ export default function ImportPage() {
   const [mapping, setMapping] = useState<Mapping>({});
   const [project, setProject] = useState<string>(db.projects[0]?.id ?? '');
   const [plan, setPlan] = useState<ImportPlan | null>(null);
+  const [includeConflicts, setIncludeConflicts] = useState(false);
   const [onlyIssues, setOnlyIssues] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,7 +84,9 @@ export default function ImportPage() {
     setBusy(true); setResult(null);
     const failed: string[] = [];
     let ok = 0;
-    const writes = plan.writes;
+    const writes = includeConflicts ? [...plan.writes, ...plan.heldWrites] : plan.writes;
+    const msg = tr(`تأكيد الحفظ: إضافة ${plan.counts.add}، تحديث ${plan.counts.update}${includeConflicts ? `، وتطبيق ${plan.counts.conflict} تعارض` : `، وتعارضات محجوزة ${plan.counts.conflict}`}. لن تُحذف أي معدة غائبة عن الملف.`, `Confirm: add ${plan.counts.add}, update ${plan.counts.update}${includeConflicts ? `, apply ${plan.counts.conflict} conflicts` : `, ${plan.counts.conflict} conflicts held`}. Equipment missing from the file is never deleted.`);
+    if (!window.confirm(msg)) { setBusy(false); return; }
     setProgress({ done: 0, total: writes.length });
     try {
       await save('import_batches', { id: batchId.current, file_name: wb.fileName, mode, sheet_name: sheet?.name ?? null, started_at: new Date().toISOString(), user_label: user?.email ?? null, total_rows: plan.counts.total, added: 0, updated: 0, skipped: 0, errors: [] });
@@ -100,8 +103,8 @@ export default function ImportPage() {
   };
 
   const rows = useMemo(() => (plan ? (onlyIssues ? plan.rows.filter((r) => r.issues.length || r.action === 'error') : plan.rows) : []), [plan, onlyIssues]);
-  const actionTone = { add: 'green', update: 'blue', unchanged: 'gray', skip: 'orange', error: 'red' } as const;
-  const actionText = { add: tr('إضافة', 'Add'), update: tr('تحديث', 'Update'), unchanged: tr('دون تغيير', 'Unchanged'), skip: tr('تخطي', 'Skip'), error: tr('خطأ', 'Error') };
+  const actionTone = { add: 'green', update: 'blue', conflict: 'orange', unchanged: 'gray', skip: 'orange', error: 'red' } as const;
+  const actionText = { add: tr('إضافة', 'Add'), update: tr('تحديث', 'Update'), conflict: tr('تعارض', 'Conflict'), unchanged: tr('دون تغيير', 'Unchanged'), skip: tr('تخطي', 'Skip'), error: tr('خطأ', 'Error') };
   const cols: Col<PlanRow>[] = [
     { key: 'r', header: tr('صف', 'Row'), value: (r) => r.rowNo, render: (r) => <span className="num">{r.rowNo}</span> },
     { key: 'np', header: 'NP#', value: (r) => r.np, render: (r) => <span className="num font-bold">{r.np || '—'}</span> },
@@ -182,13 +185,14 @@ export default function ImportPage() {
               <Card>
                 <CardHeader title={tr('4) مراجعة التغييرات قبل الاستيراد', '4) Review changes before import')} subtitle={plan.title ? `${tr('عنوان الورقة', 'Sheet title')}: ${plan.title}` : undefined} actions={<label className="flex items-center gap-1 text-xs"><input type="checkbox" className="accent-teal" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} />{tr('الصفوف ذات الملاحظات فقط', 'Rows with issues only')}</label>} />
                 <div className="flex flex-wrap gap-2 px-4 py-3 text-xs">
-                  <Badge tone="gray">{tr('إجمالي', 'Total')}: {plan.counts.total}</Badge><Badge tone="green">{tr('إضافة', 'Add')}: {plan.counts.add}</Badge><Badge tone="blue">{tr('تحديث', 'Update')}: {plan.counts.update}</Badge><Badge tone="gray">{tr('دون تغيير', 'Unchanged')}: {plan.counts.unchanged}</Badge><Badge tone="orange">{tr('تخطي', 'Skip')}: {plan.counts.skip}</Badge><Badge tone="red">{tr('أخطاء', 'Errors')}: {plan.counts.error}</Badge>
+                  <Badge tone="gray">{tr('إجمالي', 'Total')}: {plan.counts.total}</Badge><Badge tone="green">{tr('إضافة', 'Add')}: {plan.counts.add}</Badge><Badge tone="blue">{tr('تحديث', 'Update')}: {plan.counts.update}</Badge><Badge tone="orange">{tr('تعارض', 'Conflict')}: {plan.counts.conflict}</Badge><Badge tone="gray">{tr('دون تغيير', 'Unchanged')}: {plan.counts.unchanged}</Badge><Badge tone="orange">{tr('تخطي', 'Skip')}: {plan.counts.skip}</Badge><Badge tone="red">{tr('أخطاء', 'Errors')}: {plan.counts.error}</Badge>
                   {plan.duplicateSl.length > 0 && <Badge tone="orange">{tr('SL# مكرر', 'Duplicate SL#')}: {plan.duplicateSl.join(', ')}</Badge>}
                   {plan.duplicateNps.length > 0 && <Badge tone="red">{tr('NP# مكرر', 'Duplicate NP#')}: {plan.duplicateNps.join(', ')}</Badge>}
                 </div>
-                <DataTable columns={cols} rows={rows} rowKey={(r) => String(r.rowNo)} exportName="import-review" title={tr('مراجعة الاستيراد', 'Import review')} pageSize={50} rowClass={(r) => (r.action === 'error' ? 'bg-danger/5' : undefined)} />
+                <DataTable columns={cols} rows={rows} rowKey={(r) => String(r.rowNo)} exportName="import-review" title={tr('مراجعة الاستيراد', 'Import review')} pageSize={50} rowClass={(r) => (r.action === 'error' ? 'bg-danger/5' : r.action === 'conflict' ? 'bg-warning/10' : undefined)} />
                 <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 p-4">
-                  <Button variant="brand" size="lg" loading={busy} disabled={plan.writes.length === 0} onClick={run}><Upload className="h-4 w-4" />{tr(`5) تنفيذ الاستيراد (${plan.writes.length} عملية كتابة)`, `5) Run import (${plan.writes.length} writes)`)}</Button>
+                  {plan.counts.conflict > 0 && <label className="flex w-full items-center gap-2 text-xs font-bold text-orange-800"><input type="checkbox" className="accent-teal" checked={includeConflicts} onChange={(e) => setIncludeConflicts(e.target.checked)} />{tr(`تطبيق صفوف التعارض أيضاً (${plan.counts.conflict}) — تكتب قيم الملف فوق تعديلات أحدث أو قرار مراجع`, `Also apply the conflicting rows (${plan.counts.conflict}) — the file overwrites newer edits or a reviewer decision`)}</label>}
+                  <Button variant="brand" size="lg" loading={busy} disabled={plan.writes.length === 0 && !(includeConflicts && plan.heldWrites.length)} onClick={run}><Upload className="h-4 w-4" />{tr(`5) تأكيد وحفظ (${plan.writes.length + (includeConflicts ? plan.heldWrites.length : 0)} عملية كتابة)`, `5) Confirm & save (${plan.writes.length + (includeConflicts ? plan.heldWrites.length : 0)} writes)`)}</Button>
                   {progress && <span className="inline-flex items-center gap-2 text-sm"><Spinner /> {progress.done}/{progress.total}</span>}
                   {plan.writes.length === 0 && <span className="text-xs text-slate-500">{tr('لا توجد تغييرات للكتابة.', 'Nothing to write.')}</span>}
                 </div>

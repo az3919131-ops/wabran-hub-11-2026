@@ -6,6 +6,7 @@ import { useLang } from '../i18n';
 import { OP_STATUS } from '../i18n/labels';
 import { STATUS_OPTIONS } from '../lib/whatsapp';
 import { useApp } from '../store/AppProvider';
+import { EquipmentDocBoxes } from '../components/shared/DocBox';
 
 export default function MyEquipmentPage() {
   const { tr, lang, dateTime } = useLang();
@@ -74,6 +75,7 @@ export default function MyEquipmentPage() {
           <Card key={v.e.id}>
             <CardHeader title={<span><span className="num">{v.e.np_number}</span> — {v.e.description}</span>} subtitle={<span className="flex gap-1"><OpBadge status={v.e.operational_status} /><AvailabilityBadge a={v.availability} /></span>} />
             <div className="space-y-3 p-4">
+              <EquipmentDocBoxes view={v} compact />
               <div className="text-xs font-bold text-slate-500">{tr('حدّث حالة المعدة', 'Report equipment status')}</div>
               <div className="grid grid-cols-2 gap-2">
                 {STATUS_OPTIONS.map((o) => (

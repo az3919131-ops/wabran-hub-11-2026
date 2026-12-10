@@ -8,7 +8,9 @@ const ROUTES = ['/', '/equipment', '/equipment/new', '/locations', '/drivers', '
   let bad = 0;
   for (const [w, h] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-    const page = await ctx.newPage();
+    // the hub single-sign-on gate is exercised on the deployed site; local runs use the built-in local login
+  await ctx.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  const page = await ctx.newPage();
     await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
     await page.waitForSelector('h1');
     const problems = [];

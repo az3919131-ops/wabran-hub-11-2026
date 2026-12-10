@@ -2,15 +2,15 @@ import type { ReminderItem } from './alerts';
 import { fmtDate } from './dates';
 import { computeKpis, type EquipmentView } from './readiness';
 
-export const SIGNATURE = 'Project Manager Eng. Ahmed Zahran';
+export const SIGNATURE = 'Project manager  Eng  Ahmed Zahran';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-const wrap = (title: string, inner: string) => `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;background:#F4F7FB;font-family:Tahoma,Arial,sans-serif;color:#142B45">
-<div style="max-width:720px;margin:0 auto;padding:16px"><div style="background:#142B45;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0"><div style="font-size:12px;opacity:.8">SMART FLEET & EQUIPMENT CONTROL CENTER — SCECO Najran</div><div style="font-size:20px;font-weight:bold;margin-top:4px">${esc(title)}</div></div>
+const wrap = (title: string, inner: string) => `<!doctype html><html dir="rtl" lang="ar"><body style="margin:0;background:#F7F3EE;font-family:Tahoma,Arial,sans-serif;color:#0F2537">
+<div style="max-width:720px;margin:0 auto;padding:16px"><div style="background:#0F2537;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0"><div style="font-size:12px;opacity:.8">EQUIPMENT CONTROL CENTER — السعودية للطاقة · مشاريع منطقة نجران</div><div style="font-size:20px;font-weight:bold;margin-top:4px">${esc(title)}</div></div>
 <div style="background:#fff;padding:20px;border:1px solid #dde5ee;border-top:0;border-radius:0 0 10px 10px">${inner}
 <hr style="border:0;border-top:1px solid #e5ebf2;margin:20px 0"><div style="font-size:12px;color:#5b6b7d">${esc(SIGNATURE)}<br>ملاحظة: تواريخ TUV المعروضة مأخوذة من السجل ولم يتم التحقق منها مستقلاً من الجهة المصدرة ما لم يُذكر خلاف ذلك.</div></div></div></body></html>`;
 
-const kpiRow = (label: string, value: string | number, color = '#142B45') =>
+const kpiRow = (label: string, value: string | number, color = '#0F2537') =>
   `<tr><td style="padding:6px 10px;border-bottom:1px solid #eef2f7">${esc(label)}</td><td style="padding:6px 10px;border-bottom:1px solid #eef2f7;font-weight:bold;color:${color};text-align:left">${esc(value)}</td></tr>`;
 
 export interface ReportEmail {
@@ -38,7 +38,7 @@ export function buildDailyReport(views: EquipmentView[], date: string, kind: 'da
   const rows = [
     kpiRow('إجمالي المعدات', k.total),
     kpiRow('الجاهزة للعمل', k.ready, '#18A76B'),
-    kpiRow('قيد العمل', k.working, '#245B78'),
+    kpiRow('قيد العمل', k.working, '#1A3550'),
     kpiRow('المتوقفة / غير الجاهزة', k.stopped, '#E5484D'),
     kpiRow('تحت الصيانة', k.maintenance, '#F59E0B'),
     kpiRow('شهادات TUV المنتهية', k.tuvExpired, '#E5484D'),

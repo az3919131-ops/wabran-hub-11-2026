@@ -8,6 +8,8 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+  // the hub single-sign-on gate is exercised on the deployed site; local runs use the built-in local login
+  await ctx.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -35,7 +37,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   // equipment 360 for 0880: leading zero preserved, verification separate
   await page.goto(BASE + '/equipment', { waitUntil: 'networkidle' });
   ok('register keeps NP 0880 and 0887 with leading zeros', (await page.locator('main').innerText()).includes('0880') && (await page.locator('main').innerText()).includes('0887'));
-  await page.locator('a:has-text("0880")').first().click();
+  await page.locator('a:visible:has-text("0880")').first().click();
   await page.waitForSelector('text=EQUIPMENT 360° PROFILE');
   const prof = await page.locator('main').innerText();
   ok('360 profile shows "Not independently verified" state', /لم يتم التحقق مستقلاً/.test(prof));
@@ -45,7 +47,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 
   // status guard: expired TUV → manager must give a reason (policy review); blocked by nothing else
   await page.goto(BASE + '/equipment', { waitUntil: 'networkidle' });
-  await page.locator('a:has-text("1339")').first().click();
+  await page.locator('a:visible:has-text("1339")').first().click();
   await page.waitForSelector('text=EQUIPMENT 360° PROFILE');
   ok('expired equipment shows operation-block alert', /تنبيه منع التشغيل/.test(await page.locator('main').innerText()));
   await page.locator('select[aria-label="new status"]').selectOption('available');
@@ -55,7 +57,12 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   await page.locator('textarea').first().fill('مراجعة معتمدة رقم 123');
   await page.getByRole('button', { name: 'تغيير الحالة' }).click();
   await page.waitForTimeout(500);
-  ok('override applied only after a reason is given', (await page.locator('main').innerText()).includes('متاحة للعمل'));
+  const auditBefore = await page.evaluate(() => document.body.innerText.includes('مراجعة معتمدة رقم 123'));
+  ok('a reason without evidence is not enough (review stays open)', await page.locator('text=مراجعة مطلوبة وفق سياسة الشركة').count() > 0, String(auditBefore));
+  await page.locator('input[placeholder^="الدليل"]').fill('شهادة TUV جديدة رقم TA-2026-1339');
+  await page.getByRole('button', { name: 'تغيير الحالة' }).click();
+  await page.waitForTimeout(700);
+  ok('override applied only after a documented review (reason + evidence)', await page.locator('text=مراجعة مطلوبة وفق سياسة الشركة').count() === 0 && (await page.locator('main').innerText()).includes('متاحة للعمل'));
 
   // safety hold blocks everybody
   await page.getByRole('tab', { name: /الصيانة/ }).click();
@@ -92,7 +99,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   ok('English toggle switches direction to LTR', (await page.evaluate(() => document.documentElement.dir)) === 'ltr');
 
   // signature present on every page
-  ok('footer signature present', (await page.locator('footer').first().innerText()).includes('Project Manager Eng. Ahmed Zahran'));
+  ok('footer signature present', (await page.locator('footer').first().innerText()).includes('Project manager  Eng  Ahmed Zahran'));
 
   console.log(results.map((r) => r.join(' | ')).join('\n'));
   console.log('JS errors:', errors.length ? errors : 'none');

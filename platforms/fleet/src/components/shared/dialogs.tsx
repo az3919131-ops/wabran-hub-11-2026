@@ -215,6 +215,7 @@ export function StatusChanger({ equipmentId, compact }: { equipmentId: string; c
   const eq = db.equipment.find((e) => e.id === equipmentId);
   const [to, setTo] = useState<OperationalStatus>('available');
   const [reason, setReason] = useState('');
+  const [evidence, setEvidence] = useState('');
   const [msg, setMsg] = useState<ReactNode>(null);
   const [needReason, setNeedReason] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -223,13 +224,13 @@ export function StatusChanger({ equipmentId, compact }: { equipmentId: string; c
     setBusy(true);
     setMsg(null);
     try {
-      const r = await setEquipmentStatus(equipmentId, to, { reason: reason || undefined });
+      const r = await setEquipmentStatus(equipmentId, to, { reason: reason || undefined, evidence: evidence || undefined });
       if (!r.ok && 'blocked' in r) setMsg(<Notice tone="red" title={tr('التحويل ممنوع', 'Change blocked')}>{r.blocked.map((c) => <div key={c}>• {lbl(READINESS_FLAG, c)}</div>)}</Notice>);
       else if (!r.ok && 'needsReason' in r) {
         setNeedReason(true);
-        setMsg(<Notice tone="yellow" title={tr('مراجعة مطلوبة وفق سياسة الشركة', 'Review required under company policy')}>{r.reasons.map((c) => <div key={c}>• {lbl(READINESS_FLAG, c)}</div>)}<div className="mt-1 font-bold">{tr('اكتب سبب/مرجع المراجعة المعتمدة ثم أعد الضغط.', 'Enter the approved review reason/reference, then apply again.')}</div></Notice>);
+        setMsg(<Notice tone="yellow" title={tr('مراجعة مطلوبة وفق سياسة الشركة', 'Review required under company policy')}>{r.reasons.map((c) => <div key={c}>• {lbl(READINESS_FLAG, c)}</div>)}<div className="mt-1 font-bold">{tr('سجّل قرار المراجعة: السبب والدليل (رقم مرجع، مستند، أو وصف الدليل) ثم أعد الضغط. يُحفظ القرار باسمك ووقته.', 'Record the review decision: reason and evidence (reference, document or description), then apply again. It is stored with your name and time.')}</div></Notice>);
       } else if (r.ok && r.pending) { toast(tr('أُرسل الطلب لاعتماد المشرف', 'Sent for supervisor approval'), 'info'); setReason(''); setNeedReason(false); }
-      else { toast(tr('تم تحديث الحالة', 'Status updated')); setReason(''); setNeedReason(false); }
+      else { toast(tr('تم تحديث الحالة', 'Status updated')); setReason(''); setEvidence(''); setNeedReason(false); }
     } catch (e) { setMsg(<Notice tone="red">{e instanceof Error ? e.message : String(e)}</Notice>); } finally { setBusy(false); }
   };
   return (
@@ -240,7 +241,8 @@ export function StatusChanger({ equipmentId, compact }: { equipmentId: string; c
         </Select>
         <Button variant="primary" loading={busy} onClick={go}>{tr('تغيير الحالة', 'Change status')}</Button>
       </div>
-      {(needReason || reason) && <Textarea placeholder={tr('سبب / مرجع المراجعة (مطلوب لتجاوز مانع)', 'Reason / review reference (required to override a block)')} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />}
+      {(needReason || reason) && <Textarea placeholder={tr('سبب القرار (مطلوب لتجاوز مانع)', 'Decision reason (required to override a block)')} value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />}
+      {(needReason || evidence) && <Input placeholder={tr('الدليل: رقم الشهادة الجديدة / مرجع الفحص / المستند المرفق', 'Evidence: new certificate no. / inspection reference / attached document')} value={evidence} onChange={(e) => setEvidence(e.target.value)} />}
       {msg}
     </div>
   );

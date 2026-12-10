@@ -24,6 +24,7 @@ export default function WhatsAppPage() {
   const [driverId, setDriverId] = useState('');
   const [eqId, setEqId] = useState('');
   const [note, setNote] = useState<Record<string, string>>({});
+  const [evid, setEvid] = useState<Record<string, string>>({});
 
   useEffect(() => {
     void api<Health>('health').then((r) => (r.ok ? setHealth(r.data!) : setHealthErr(r.error ?? `HTTP ${r.status}`)));
@@ -50,8 +51,8 @@ export default function WhatsAppPage() {
 
   const decide = async (a: PendingApproval, ok: boolean) => {
     try {
-      const r = await decideApproval(a.id, ok, note[a.id]);
-      if (!r.ok && 'needsReason' in r) toast(tr('اكتب سبب/مرجع الاعتماد (تجاوز مانع)', 'Enter the approval reason/reference (overrides a block)'), 'error');
+      const r = await decideApproval(a.id, ok, note[a.id], evid[a.id]);
+      if (!r.ok && 'needsReason' in r) toast(tr('اكتب سبب القرار والدليل (تجاوز مانع مثل TUV منتهٍ)', 'Enter the decision reason and the evidence (overrides a block such as expired TUV)'), 'error');
       else if (!r.ok && 'blocked' in r) toast(tr('ممنوع: ', 'Blocked: ') + r.blocked.map((c) => lbl(READINESS_FLAG, c)).join('، '), 'error');
       else toast(ok ? tr('تم الاعتماد', 'Approved') : tr('تم الرفض', 'Rejected'));
     } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error'); }
@@ -84,6 +85,7 @@ export default function WhatsAppPage() {
                   {(a.status === 'requires_supervisor_review' || a.status === 'driver_confirmed') && can('approve') && (
                     <div className="flex flex-wrap gap-2">
                       <Input className="min-w-48 flex-1" placeholder={tr('ملاحظة / مرجع القرار', 'Decision note / reference')} value={note[a.id] ?? ''} onChange={(e) => setNote({ ...note, [a.id]: e.target.value })} />
+                      <Input className="min-w-48 flex-1" placeholder={tr('الدليل (مرجع / مستند)', 'Evidence (reference / document)')} value={evid[a.id] ?? ''} onChange={(e) => setEvid({ ...evid, [a.id]: e.target.value })} />
                       <Button size="sm" variant="success" onClick={() => void decide(a, true)}><Check className="h-4 w-4" />{tr('اعتماد', 'Approve')}</Button>
                       <Button size="sm" variant="danger" onClick={() => void decide(a, false)}><X className="h-4 w-4" />{tr('رفض', 'Reject')}</Button>
                     </div>

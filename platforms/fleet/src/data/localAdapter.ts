@@ -3,7 +3,7 @@ import { TABLE_NAMES, emptyDb, type Db, type EquipmentDocument, type TableMap, t
 import { nowIso } from '../lib/id';
 import { buildViews } from '../lib/readiness';
 import { resolveSettings } from '../lib/settings';
-import { dataUrlToBlob, hubFileUrl, hubGet, hubPut, hubReady, hubUpload, hubUser } from './hubSync';
+import { GUARD_EVENT, dataUrlToBlob, hubFileUrl, hubGet, hubPut, hubReady, hubUpload, hubUser } from './hubSync';
 
 /** Shared copy kept in the Najran hub (key "fleet_db"); "fleet_rev" is the small change marker polled by every open copy. */
 interface HubDb {
@@ -181,8 +181,33 @@ export class LocalAdapter implements DataAdapter {
     if (moved) await this.persistLocal('equipment_documents');
   }
 
-  private async push() {
+  private async push(retry = true): Promise<void> {
     if (!this.hub) return;
+    try {
+      await this.pushOnce();
+    } catch (e) {
+      const err = e as Error & { status?: number; code?: string; errors?: Array<{ code: string; np?: string }> };
+      if (err.status !== 409) throw e;
+      // the server keeps the rules: take its copy (newer, or the one that respects Safety Hold / permissions)
+      const remote = await hubGet<HubDb>(HUB_DB);
+      if (remote && remote.tables) {
+        if (err.code === 'GUARD') for (const t of TABLE_NAMES) (this.mem as unknown as Record<string, unknown[]>)[t] = [];
+        if (err.code === 'GUARD') this.tomb = {};
+        this.merge(remote);
+        this.rev = remote.rev || 0;
+        await this.saveAllLocal();
+      }
+      if (err.code === 'GUARD') {
+        window.dispatchEvent(new CustomEvent(GUARD_EVENT, { detail: { message: err.message, errors: err.errors ?? [] } }));
+        this.onRemoteChange?.('*');
+      } else if (retry) await this.push(false);
+    }
+  }
+
+  /** set by subscribe(): reloads the pages after the server copy replaced local changes */
+  private onRemoteChange: ((t: string) => void) | null = null;
+
+  private async pushOnce() {
     await this.moveFilesToHub();
     // someone else saved since we last looked: merge their copy first so nothing is lost
     const mark = await hubGet<{ rev: number }>(HUB_REV).catch(() => null);
@@ -203,7 +228,6 @@ export class LocalAdapter implements DataAdapter {
     const rev = this.rev + 1;
     const at = nowIso();
     await hubPut(HUB_DB, { rev, at, by: hubUser()?.email ?? '', tables, tomb: this.tomb } satisfies HubDb);
-    await hubPut(HUB_REV, { rev, at });
     this.rev = rev;
     await this.publishDashboard();
   }
@@ -237,6 +261,7 @@ export class LocalAdapter implements DataAdapter {
   /** Live link: every open copy checks the small change marker and reloads when another device saved. */
   subscribe(onChange: (table: string) => void): () => void {
     let stop = false;
+    this.onRemoteChange = onChange;
     const tick = async () => {
       if (stop || !this.hub || document.hidden) return;
       try {

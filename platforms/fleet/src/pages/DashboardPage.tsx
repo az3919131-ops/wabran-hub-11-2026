@@ -16,7 +16,7 @@ import { computeKpis, type EquipmentView } from '../lib/readiness';
 import { useApp } from '../store/AppProvider';
 import { useFilters } from '../store/FilterContext';
 
-const PALETTE = ['#245B78', '#159A92', '#F59E0B', '#18A76B', '#E5484D', '#8B5CF6', '#64748B', '#0EA5E9'];
+const PALETTE = ['#1A3550', '#F37021', '#F59E0B', '#18A76B', '#E5484D', '#8B5CF6', '#64748B', '#0EA5E9'];
 
 interface Slice { key: string; name: string; value: number; color: string }
 
@@ -60,7 +60,7 @@ export default function DashboardPage() {
       { key: 'no_record', name: tr('بلا سجل', 'No record'), value: c((v) => v.tuv.status === 'no_record'), color: bandColor.gray },
     ];
   }, [filtered, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const avail: Slice[] = useMemo(() => group(filtered, (v) => v.availability).map(([key, value]) => ({ key, name: lbl(AVAILABILITY, key), value, color: { working: '#159A92', ready: '#18A76B', blocked: '#E5484D', maintenance: '#F59E0B', inspection: '#EAB308', out_of_service: '#7F1D1D', unknown: '#94A3B8' }[key] ?? '#94A3B8' })), [filtered, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const avail: Slice[] = useMemo(() => group(filtered, (v) => v.availability).map(([key, value]) => ({ key, name: lbl(AVAILABILITY, key), value, color: { working: '#F37021', ready: '#18A76B', blocked: '#E5484D', maintenance: '#F59E0B', inspection: '#EAB308', out_of_service: '#7F1D1D', unknown: '#94A3B8' }[key] ?? '#94A3B8' })), [filtered, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const byProject: Slice[] = useMemo(() => group(filtered, (v) => v.e.project_id ?? 'none').map(([key, value], i) => ({ key, name: key === 'none' ? tr('بدون مشروع', 'No project') : (db.projects.find((p) => p.id === key)?.name ?? key), value, color: PALETTE[i % PALETTE.length] })), [filtered, db.projects, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const byDriver: Slice[] = useMemo(() => group(filtered, (v) => v.e.assigned_driver_id ?? 'none').slice(0, 10).map(([key, value], i) => ({ key, name: key === 'none' ? tr('غير مسندة', 'Unassigned') : (db.drivers.find((d) => d.id === key)?.full_name ?? key), value, color: key === 'none' ? '#94A3B8' : PALETTE[i % PALETTE.length] })), [filtered, db.drivers, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const maint: Slice[] = useMemo(() => group(filtered, (v) => v.maintenance.status).map(([key, value]) => ({ key, name: lbl(MAINT_STATUS, key), value, color: { overdue: '#E5484D', in_progress: '#F59E0B', due_soon: '#EAB308', ok: '#18A76B', unknown: '#94A3B8' }[key] ?? '#94A3B8' })), [filtered, lang]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,8 +141,8 @@ export default function DashboardPage() {
                 <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="tuv" name={tr('انتهاء TUV', 'TUV expiry')} fill="#245B78" maxBarSize={40} radius={[4, 4, 0, 0]} cursor="pointer" onClick={(d: unknown) => { const m = (d as { payload?: { month?: string } }).payload?.month; if (m) { const [y, mo] = m.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); only({ expiryFrom: `${m}-01`, expiryTo: `${m}-${String(last).padStart(2, '0')}` }); } }} />
-                <Bar dataKey="insp" name={tr('فحص دوري مستحق', 'Periodic inspection due')} fill="#159A92" maxBarSize={40} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="tuv" name={tr('انتهاء TUV', 'TUV expiry')} fill="#1A3550" maxBarSize={40} radius={[4, 4, 0, 0]} cursor="pointer" onClick={(d: unknown) => { const m = (d as { payload?: { month?: string } }).payload?.month; if (m) { const [y, mo] = m.split('-').map(Number); const last = new Date(Date.UTC(y, mo, 0)).getUTCDate(); only({ expiryFrom: `${m}-01`, expiryTo: `${m}-${String(last).padStart(2, '0')}` }); } }} />
+                <Bar dataKey="insp" name={tr('فحص دوري مستحق', 'Periodic inspection due')} fill="#F37021" maxBarSize={40} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -161,7 +161,7 @@ export default function DashboardPage() {
                 <XAxis dataKey="day" tick={{ fontSize: 10 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
                 <Tooltip />
-                <Line type="monotone" dataKey="updates" name={tr('تحديثات', 'Updates')} stroke="#159A92" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="updates" name={tr('تحديثات', 'Updates')} stroke="#F37021" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -229,7 +229,7 @@ function DonutChart({ data, onSelect, selected }: { data: Slice[]; onSelect: (k:
       <ResponsiveContainer>
         <PieChart>
           <Pie data={data} dataKey="value" nameKey="name" innerRadius="52%" outerRadius="80%" paddingAngle={2} cursor="pointer" onClick={(d: unknown) => onSelect(keyOf(d))} label={({ value }: { value?: number }) => String(value ?? '')} labelLine={false}>
-            {data.map((s) => <Cell key={s.key} fill={s.color} stroke={selected.includes(s.key) ? '#142B45' : '#fff'} strokeWidth={selected.includes(s.key) ? 3 : 1} />)}
+            {data.map((s) => <Cell key={s.key} fill={s.color} stroke={selected.includes(s.key) ? '#0F2537' : '#fff'} strokeWidth={selected.includes(s.key) ? 3 : 1} />)}
           </Pie>
           <Tooltip formatter={(v, name) => [`${v} (${total ? Math.round((Number(v) / total) * 100) : 0}%)`, String(name)]} />
           <Legend wrapperStyle={{ fontSize: 11 }} />
@@ -249,7 +249,7 @@ function BarSlices({ data, onSelect, selected }: { data: Slice[]; onSelect: (k: 
           <YAxis type="category" dataKey="name" width={112} tick={{ fontSize: 10 }} />
           <Tooltip />
           <Bar dataKey="value" maxBarSize={34} radius={[0, 4, 4, 0]} cursor="pointer" onClick={(d: unknown) => onSelect(keyOf(d))} label={{ position: 'right', fontSize: 11 }}>
-            {data.map((s) => <Cell key={s.key} fill={s.color} stroke={selected.includes(s.key) ? '#142B45' : 'none'} strokeWidth={2} />)}
+            {data.map((s) => <Cell key={s.key} fill={s.color} stroke={selected.includes(s.key) ? '#0F2537' : 'none'} strokeWidth={2} />)}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
