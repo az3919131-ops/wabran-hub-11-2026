@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUpDown, Download, FileText, Printer } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLang } from '../../i18n';
 import { exportCsv, exportXlsx, printReport } from '../../lib/export';
 import { Button, Empty } from '../ui/ui';
@@ -15,6 +15,10 @@ export interface Col<T> {
   /** hide in exports (e.g. action columns) */
   noExport?: boolean;
   hideOnMobile?: boolean;
+  /** per-column filter in a second header row: free text or a list of the distinct values */
+  filter?: 'text' | 'select';
+  /** text shown in the select filter for a raw value */
+  filterLabel?: (v: string) => string;
 }
 
 interface Props<T> {
@@ -29,12 +33,39 @@ interface Props<T> {
   empty?: ReactNode;
   toolbar?: ReactNode;
   rowClass?: (r: T) => string | undefined;
+  /** called with the rows left after the column filters (for summaries / exports outside the table) */
+  onFiltered?: (rows: T[]) => void;
+  /** extra export buttons rendered next to Excel / CSV / PDF; receive the visible rows */
+  extraExports?: (rows: T[]) => ReactNode;
+  /** false hides Excel / CSV / PDF (permission export_reports) */
+  canExport?: boolean;
 }
 
-export function DataTable<T>({ columns, rows, rowKey, onRowClick, pageSize = 25, exportName = 'export', title, filtersNote, empty, toolbar, rowClass }: Props<T>) {
+export function DataTable<T>({ columns, rows: allRows, rowKey, onRowClick, pageSize = 25, exportName = 'export', title, filtersNote, empty, toolbar, rowClass, onFiltered, extraExports, canExport = true }: Props<T>) {
   const { tr, dir, num } = useLang();
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
+  const [cf, setCf] = useState<Record<string, string>>({});
+  const hasColFilters = columns.some((c) => c.filter);
+  const norm = (x: unknown) => String(x ?? '').toLowerCase().normalize('NFKD');
+  const rows = useMemo(() => {
+    const act = Object.entries(cf).filter(([, v]) => v !== '');
+    if (!act.length) return allRows;
+    return allRows.filter((r) =>
+      act.every(([k, v]) => {
+        const c = columns.find((x) => x.key === k);
+        if (!c) return true;
+        const val = c.value(r);
+        return c.filter === 'select' ? String(val ?? '') === v : norm(val).includes(norm(v));
+      }),
+    );
+  }, [allRows, cf, columns]);
+  useEffect(() => { onFiltered?.(rows); }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const options = useMemo(() => {
+    const o: Record<string, string[]> = {};
+    for (const c of columns) if (c.filter === 'select') o[c.key] = [...new Set(allRows.map((r) => String(c.value(r) ?? '')))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return o;
+  }, [allRows, columns]);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -62,8 +93,10 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, pageSize = 25,
         <div className="text-xs font-bold text-slate-500">{tr(`${num(rows.length)} سجل`, `${num(rows.length)} records`)}</div>
         <div className="flex flex-wrap items-center gap-2">
           {toolbar}
-          {rows.length > 0 && (
+          {Object.values(cf).some(Boolean) && <Button size="sm" variant="ghost" onClick={() => setCf({})}>{tr('مسح فلاتر الأعمدة', 'Clear column filters')}</Button>}
+          {rows.length > 0 && canExport && (
             <>
+              {extraExports?.(sorted)}
               <Button size="sm" variant="outline" onClick={() => exportXlsx([{ name: title ?? 'Data', rows: exportRows() }], exportName)}><Download className="h-3.5 w-3.5" />Excel</Button>
               <Button size="sm" variant="outline" onClick={() => exportCsv(exportRows(), exportName)}><FileText className="h-3.5 w-3.5" />CSV</Button>
               <Button size="sm" variant="outline" onClick={() => printReport({ title: title ?? exportName, columns: exportCols.map((c) => c.header), rows: sorted.map((r) => exportCols.map((c) => c.value(r) ?? null)), dir, filtersNote })}><Printer className="h-3.5 w-3.5" />PDF / {tr('طباعة', 'Print')}</Button>
@@ -88,6 +121,21 @@ export function DataTable<T>({ columns, rows, rowKey, onRowClick, pageSize = 25,
                 </th>
               ))}
             </tr>
+            {hasColFilters && (
+              <tr className="no-print">
+                {columns.map((c) => (
+                  <th key={c.key} className={`!top-[33px] !bg-white !py-1 ${c.hideOnMobile ? 'hidden md:table-cell' : ''}`}>
+                    {c.filter === 'text' && <input aria-label={`filter ${c.header}`} data-colfilter={c.key} className="field h-7 min-w-16 text-xs font-normal" placeholder="⌕" value={cf[c.key] ?? ''} onChange={(e) => { setCf({ ...cf, [c.key]: e.target.value }); setPage(0); }} />}
+                    {c.filter === 'select' && (
+                      <select aria-label={`filter ${c.header}`} data-colfilter={c.key} className="field h-7 min-w-16 px-1 text-xs font-normal" value={cf[c.key] ?? ''} onChange={(e) => { setCf({ ...cf, [c.key]: e.target.value }); setPage(0); }}>
+                        <option value="">{tr('الكل', 'All')}</option>
+                        {options[c.key]?.map((v) => <option key={v} value={v}>{c.filterLabel ? c.filterLabel(v) : v || '—'}</option>)}
+                      </select>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
           <tbody>
             {slice.map((r) => (

@@ -6,9 +6,9 @@
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-canvas text-navy font-sans antialiased; margin: 0; }
   * { @apply border-slate-200; }
-  :focus-visible { outline: 2px solid #159A92; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid #F37021; outline-offset: 2px; }
   input, select, textarea, button { font-family: inherit; }
-  ::selection { background: #159A9244; }
+  ::selection { background: #F3702144; }
   /* numbers stay LTR inside RTL text */
   .num, .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 }

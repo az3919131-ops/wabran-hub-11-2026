@@ -142,7 +142,7 @@ describe('e-mail', () => {
   it('daily report carries KPIs, actions and signature', () => {
     const r = buildDailyReport(buildViews(db, SETTINGS, REF_NOW), '2026-11-29');
     expect(r.html).toContain('إجمالي المعدات');
-    expect(r.html).toContain('Eng. Ahmed Zahran');
+    expect(r.html).toContain('Project manager  Eng  Ahmed Zahran');
     expect(r.text).toContain('TUV منتهية: 1');
     expect(r.text).toContain('دون سجل TUV: 2');
   });

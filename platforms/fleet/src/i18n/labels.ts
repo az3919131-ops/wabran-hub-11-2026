@@ -202,7 +202,7 @@ export const SYNC_STATUS: Record<string, L> = {
 };
 export const DELIVERY: Record<string, L> = {
   queued: { ar: 'في الانتظار', en: 'Queued' },
-  sent: { ar: 'أُرسلت', en: 'Sent' },
+  sent: { ar: 'قَبِلها المزوّد (accepted)', en: 'Accepted by provider' },
   delivered: { ar: 'سُلّمت', en: 'Delivered' },
   read: { ar: 'قُرئت', en: 'Read' },
   failed: { ar: 'فشلت', en: 'Failed' },
@@ -210,7 +210,7 @@ export const DELIVERY: Record<string, L> = {
 };
 export const NOTIF_STATUS: Record<string, L> = {
   queued: { ar: 'في الانتظار', en: 'Queued' },
-  sent: { ar: 'أُرسلت', en: 'Sent' },
+  sent: { ar: 'قَبِلها المزوّد (accepted)', en: 'Accepted by provider' },
   failed: { ar: 'فشلت', en: 'Failed' },
   skipped: { ar: 'متخطاة', en: 'Skipped' },
 };

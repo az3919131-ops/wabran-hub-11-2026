@@ -1,4 +1,4 @@
-import { hubLinked, onHubLink } from '../../data/hubSync';
+import { GUARD_EVENT, hubLinked, onHubLink } from '../../data/hubSync';
 import {
   BarChart3, Bell, CalendarCheck, CalendarX, CheckCircle2, ClipboardCheck, FileUp, HardHat, History, LayoutDashboard, Languages, LogOut, MapPin, Menu,
   MessageCircle, OctagonX, PlusCircle, ScanSearch, Settings, Share2, ShieldCheck, Split, Truck, UserCog, Users, Wrench, X, DatabaseZap, Database,
@@ -47,9 +47,42 @@ const DRIVER_ITEMS: Item[] = [{ key: 'my-equipment', path: '/my-equipment', icon
 
 export function Footer({ className }: { className?: string }) {
   return (
-    <footer className={cn('py-4 text-center text-xs font-bold text-slate-500', className)} dir="ltr">
-      Project Manager Eng. Ahmed Zahran
+    <footer className={cn('py-4 text-center text-xs text-slate-500', className)}>
+      <div dir="ltr" className="whitespace-pre font-bold text-navy">Project manager  Eng  Ahmed Zahran</div>
+      <div className="mt-0.5 text-[10.5px]">شركة ناصر مانع الوبران وشركاه · السعودية للطاقة — مشاريع منطقة نجران</div>
     </footer>
+  );
+}
+
+const GUARD_TEXT: Record<string, string> = {
+  SAFETY_HOLD: 'Safety Hold: ملاحظة سلامة حرجة مفتوحة',
+  APPROVAL_REQUIRED: 'يحتاج اعتماداً موثقاً من مسؤول مخوّل',
+  REVIEW_RECORD_REQUIRED: 'يحتاج مراجعة موثقة (القرار، السبب، الدليل، الوقت)',
+  DRIVER_SCOPE: 'خارج نطاق المعدات المسندة للسائق',
+  READ_ONLY: 'صلاحيتك عرض فقط',
+  EQUIPMENT_DELETE_ADMIN_ONLY: 'حذف المعدات للمدير فقط',
+  SAFETY_DELETE_FORBIDDEN: 'لا تُحذف ملاحظة سلامة مفتوحة',
+  USERS_ADMIN_ONLY: 'إدارة المستخدمين للمدير فقط',
+};
+
+/** The hub refused a save: show why (the page already shows the server copy again). */
+function GuardRejections() {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ message: string; errors: Array<{ code: string; np?: string }> }>).detail;
+      const lines = [...new Set(d.errors.map((x) => `${x.np ? `NP# ${x.np}: ` : ''}${GUARD_TEXT[x.code] ?? x.code}`))].slice(0, 6);
+      setMsg(`${d.message}${lines.length ? ' — ' + lines.join(' · ') : ''}`);
+    };
+    window.addEventListener(GUARD_EVENT, on);
+    return () => window.removeEventListener(GUARD_EVENT, on);
+  }, []);
+  if (!msg) return null;
+  return (
+    <div role="alert" data-testid="guard-rejected" className="no-print mx-3 mt-3 flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm font-bold text-danger sm:mx-5">
+      <span className="flex-1">{msg}</span>
+      <button type="button" className="text-xs underline" onClick={() => setMsg(null)}>إغلاق</button>
+    </div>
   );
 }
 
@@ -105,8 +138,8 @@ export function AppShell() {
         <header className="no-print sticky top-0 z-30 flex items-center gap-2 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-5">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="menu"><Menu className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-extrabold">SMART FLEET &amp; EQUIPMENT CONTROL CENTER</div>
-            <div className="truncate text-[11px] text-slate-500">{tr('الشركة السعودية للكهرباء — منطقة نجران', 'Saudi Electricity Company — Najran Region')}</div>
+            <div className="truncate text-sm font-extrabold text-navy">EQUIPMENT CONTROL CENTER — {tr('مركز التحكم بالمعدات ووسائل النقل', 'Equipment & Transport Control')}</div>
+            <div className="truncate text-[11px] text-slate-500">{tr('شركة ناصر مانع الوبران وشركاه · السعودية للطاقة — مشاريع منطقة نجران', 'Nasser Mane Al-Wabran Co. · Saudi Energy — Najran Region Projects')}</div>
           </div>
           <Badge tone={mode === 'supabase' || linked ? 'green' : 'orange'} title={mode === 'supabase' ? 'Supabase PostgreSQL' : linked ? 'Wabran Najran hub — shared store' : 'IndexedDB (this browser only)'}>
             {mode === 'supabase' || linked ? <Database className="h-3 w-3" /> : <DatabaseZap className="h-3 w-3" />}
@@ -123,6 +156,7 @@ export function AppShell() {
           </div>
           <Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="sign out" title={tr('تسجيل الخروج', 'Sign out')}><LogOut className="h-4 w-4" /></Button>
         </header>
+        <GuardRejections />
 
         {mode === 'local' && !linked && (
           <div className="no-print border-b border-warning/40 bg-warning/10 px-4 py-2 text-xs font-bold text-orange-800">
@@ -153,9 +187,9 @@ function Brand() {
   const { tr } = useLang();
   return (
     <div className="flex items-center gap-2.5 border-b border-white/10 px-4 py-4">
-      <div className="grid h-9 w-9 place-items-center rounded-lg bg-teal"><Truck className="h-5 w-5 text-white" /></div>
+      <img src="/wabran-logo.png" alt="" className="h-10 w-10 rounded-lg bg-white object-contain p-0.5" />
       <div className="min-w-0 leading-tight">
-        <div className="truncate text-sm font-extrabold text-white">SMART FLEET</div>
+        <div className="truncate text-sm font-extrabold text-white">EQUIPMENT CONTROL</div>
         <div className="truncate text-[10px] text-white/60">{tr('مركز التحكم بالمعدات والنقل', 'Equipment Control Center')}</div>
       </div>
     </div>

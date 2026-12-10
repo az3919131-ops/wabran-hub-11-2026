@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { VersionConflictError, type DataAdapter, type UploadResult } from '../data/adapter';
 import { LocalAdapter } from '../data/localAdapter';
-import { hubReady } from '../data/hubSync';
+import { hubReady, hubUser } from '../data/hubSync';
+import { resolveFleetRole } from '../lib/guard';
 import { SupabaseAdapter, getSupabase, supabaseConfigured } from '../data/supabaseAdapter';
 import { ROLES, emptyDb, type Db, type EquipmentDocument, type OperationalStatus, type PendingApproval, type Role, type TableMap, type TableName } from '../data/types';
 import { buildAlerts, type Alert } from '../lib/alerts';
@@ -46,8 +47,8 @@ interface Ctx {
   save: <T extends TableName>(table: T, row: Partial<TableMap[T]> & { id?: string }, opts?: { source?: string; audit?: string }) => Promise<TableMap[T]>;
   remove: (table: TableName, id: string) => Promise<void>;
   audit: (action: string, entity: string, entityId?: string | null, detail?: Record<string, unknown>) => Promise<void>;
-  setEquipmentStatus: (equipmentId: string, to: OperationalStatus, opts?: { reason?: string; source?: string }) => Promise<StatusResult>;
-  decideApproval: (approvalId: string, approve: boolean, note?: string) => Promise<StatusResult>;
+  setEquipmentStatus: (equipmentId: string, to: OperationalStatus, opts?: { reason?: string; evidence?: string; source?: string }) => Promise<StatusResult>;
+  decideApproval: (approvalId: string, approve: boolean, note?: string, evidence?: string) => Promise<StatusResult>;
   upload: (path: string, file: File) => Promise<UploadResult>;
   fileUrl: (d: EquipmentDocument) => Promise<string | null>;
   resetLocal: () => Promise<void>;
@@ -207,6 +208,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.id, adapter, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // hub accounts: once the shared data is loaded, the role follows the same rule the server applies (driver profile → «معداتي» only)
+  useEffect(() => {
+    if (!user || !user.id.startsWith('hub-')) return;
+    const hu = hubUser();
+    if (!hu) return;
+    const a = resolveFleetRole({ email: hu.email, role: hu.role, level: (hu.access && hu.access.equipment) || 'none' }, { tables: db as unknown as Record<string, unknown[]> });
+    if (a.role !== user.role || (a.driver_id ?? null) !== (user.driver_id ?? null)) setUser({ ...user, role: a.role, driver_id: a.driver_id ?? null });
+  }, [user, db.users_profiles]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // statuses depend on the clock (days remaining, stale locations) → re-evaluate every minute
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 60_000);
@@ -299,8 +309,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (g.reasons.length) {
         // authorised override of a policy block (e.g. expired TUV reviewed by management) — reason is mandatory and logged
-        if (!opts?.reason?.trim()) return { ok: false, needsReason: true, reasons: g.reasons };
-        const ap: PendingApproval = { id: uid(), type: 'ready_override', equipment_id: equipmentId, payload: { to, reasons: g.reasons }, status: 'approved', decided_by: userRef.current?.email ?? null, decided_at: nowIso(), decision_note: opts.reason, source, requested_by: userRef.current?.email ?? null };
+        // documented review: decision + reason + evidence + time (checked again on the server)
+        if (!opts?.reason?.trim() || !opts?.evidence?.trim()) return { ok: false, needsReason: true, reasons: g.reasons };
+        const ap: PendingApproval = { id: uid(), type: 'ready_override', equipment_id: equipmentId, payload: { to, reasons: g.reasons, decision: 'approve_operation', evidence: opts.evidence.trim() }, status: 'approved', decided_by: userRef.current?.email ?? null, decided_at: nowIso(), decision_note: opts.reason, source, requested_by: userRef.current?.email ?? null };
         await save('pending_approvals', ap);
         await applyStatus(equipmentId, to, source, opts.reason, ap.id);
         await audit('status_override', 'equipment', equipmentId, { to, reasons: g.reasons, reason: opts.reason });
@@ -313,7 +324,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const decideApproval = useCallback<Ctx['decideApproval']>(
-    async (approvalId, approve, note) => {
+    async (approvalId, approve, note, evidence) => {
       const ap = dbRef.current.pending_approvals.find((a) => a.id === approvalId);
       if (!ap) throw new Error('approval not found');
       const role = userRef.current?.role ?? 'viewer';
@@ -324,8 +335,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (view) {
           const g = evaluateTransition(view, to, role);
           if (!g.allowed) return { ok: false, blocked: g.reasons };
-          if (g.reasons.length && !note?.trim()) return { ok: false, needsReason: true, reasons: g.reasons };
+          if (g.reasons.length && (!note?.trim() || !evidence?.trim())) return { ok: false, needsReason: true, reasons: g.reasons };
         }
+        // the decision (with its evidence) is stored before the status moves, so the server sees both together
+        await save('pending_approvals', { id: approvalId, status: 'completed', decided_by: userRef.current?.email ?? null, decided_at: nowIso(), decision_note: note ?? null, payload: { ...ap.payload, evidence: evidence?.trim() || (ap.payload as Record<string, unknown>).evidence || null } });
         await applyStatus(ap.equipment_id, to, ap.source, note, ap.id);
       }
       await save('pending_approvals', { id: approvalId, status: approve ? 'completed' : 'rejected', decided_by: userRef.current?.email ?? null, decided_at: nowIso(), decision_note: note ?? null });

@@ -25,7 +25,7 @@ export default function LoginPage() {
             <div className="grid h-12 w-12 place-items-center rounded-xl bg-teal"><Truck className="h-6 w-6 text-white" /></div>
             <div>
               <h1 className="text-lg font-extrabold leading-tight">SMART FLEET &amp; EQUIPMENT CONTROL CENTER</h1>
-              <p className="text-xs text-slate-500">{tr('الشركة السعودية للكهرباء — منطقة نجران', 'Saudi Electricity Company — Najran')}</p>
+              <p className="text-xs text-slate-500">{tr('شركة ناصر مانع الوبران وشركاه · السعودية للطاقة — مشاريع منطقة نجران', 'Saudi Energy — Najran Region Projects')}</p>
             </div>
           </div>
 

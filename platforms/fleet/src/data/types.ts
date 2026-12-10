@@ -220,6 +220,10 @@ export interface SafetyIssue extends Base {
   closed_at?: Iso | null;
   closed_by?: string | null;
   closure_note?: string | null;
+  /** who opened the observation (recorded by the server-checked flow) */
+  reported_by?: string | null;
+  /** evidence of the fix: document id, photo reference or text */
+  closure_evidence?: string | null;
 }
 
 export interface EquipmentStatusHistory extends Base {

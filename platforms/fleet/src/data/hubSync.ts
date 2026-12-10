@@ -65,9 +65,12 @@ export async function hubPut(key: string, value: unknown): Promise<void> {
   });
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    throw new Error(j.error || `hub ${r.status}`);
+    throw Object.assign(new Error(j.error || `hub ${r.status}`), { status: r.status, code: j.code as string | undefined, errors: (j.errors ?? []) as Array<{ code: string; np?: string; table?: string }> });
   }
 }
+
+/** Raised in the page when the hub refused a save (rules enforced on the server). */
+export const GUARD_EVENT = 'fleet-guard-rejected';
 
 /** Uploads a file to the hub file store; returns its id ("fleet/<uuid>"). Max 5 MB. */
 export async function hubUpload(file: Blob, name: string, type: string): Promise<string> {
@@ -98,4 +101,12 @@ export function dataUrlToBlob(u: string): Blob {
   const a = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
   return new Blob([a], { type: mime });
+}
+
+/** POST to a hub function with the hub sign-in. */
+export async function hubPost<T = unknown>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(`${HUB}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers() }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `hub ${r.status}`), { status: r.status });
+  return j as T;
 }

@@ -182,7 +182,7 @@ const toStr = (v: unknown): string | null => {
 
 /* ---------------------------------------------------------------- plan */
 
-export type RowAction = 'add' | 'update' | 'unchanged' | 'skip' | 'error';
+export type RowAction = 'add' | 'update' | 'conflict' | 'unchanged' | 'skip' | 'error';
 export interface PlanIssue {
   level: 'error' | 'warning' | 'info';
   code: string;
@@ -212,7 +212,9 @@ export interface ImportPlan {
   title: string | null;
   rows: PlanRow[];
   writes: PlanWrite[];
-  counts: { total: number; add: number; update: number; unchanged: number; skip: number; error: number };
+  /** writes of rows in conflict with newer in-app changes: applied only when the user confirms them explicitly */
+  heldWrites: PlanWrite[];
+  counts: { total: number; add: number; update: number; conflict: number; unchanged: number; skip: number; error: number };
   duplicateNps: string[];
   duplicateSl: string[];
 }
@@ -247,6 +249,7 @@ export function buildPlan(a: PlanArgs): ImportPlan {
   const rows: PlanRow[] = [];
   const writes: PlanWrite[] = [];
   const push = (table: TableName, row: Record<string, unknown> & { id: string }) => writes.push({ table, row });
+  const heldWrites: PlanWrite[] = [];
 
   const existingByNp = new Map<string, Equipment>();
   for (const e of db.equipment) existingByNp.set(normalizeNp(e.np_number), e);
@@ -272,6 +275,13 @@ export function buildPlan(a: PlanArgs): ImportPlan {
     const issues: PlanIssue[] = [];
     const plan: PlanRow = { rowNo, np, label: toStr(g(r, 'description')) ?? np, action: 'skip', issues, changes: [] };
     rows.push(plan);
+    const writeStart = writes.length;
+    /** a newer change made in the app (or a reviewer decision) would be overwritten by the file → hold the row */
+    const hold = (msg: string) => {
+      plan.action = 'conflict';
+      issues.push({ level: 'warning', code: 'conflict', message: msg });
+      heldWrites.push(...writes.splice(writeStart));
+    };
 
     if (!np) {
       plan.action = 'error';
@@ -409,7 +419,9 @@ export function buildPlan(a: PlanArgs): ImportPlan {
           consider('equipment_type', fields.equipment_type);
         }
         for (const k of ['manufacturer', 'model', 'plate_number', 'serial_number', 'chassis_number', 'asset_number', 'department', 'contractor'] as const) consider(k, fields[k]);
+        const editedInApp = existing.update_source && existing.update_source !== 'excel' && existing.updated_at && (!existing.import_date || existing.updated_at > existing.import_date);
         if (Object.keys(patch).length) {
+          if (editedInApp) plan.issues.push({ level: 'warning', code: 'conflict_pending', message: `NP# ${np} was edited in the app after the last import (${existing.updated_at}) — the file would overwrite: ${Object.keys(patch).join(', ')}` });
           push('equipment', { ...existing, ...patch, source_file: a.fileName, source_row: rowNo, import_date: nowIso, import_batch_id: a.batchId, source_raw: rawObj, update_source: 'excel' } as unknown as PlanWrite['row']);
           plan.action = 'update';
         } else {
@@ -449,7 +461,20 @@ export function buildPlan(a: PlanArgs): ImportPlan {
           push('tuv_certificates', cert as unknown as PlanWrite['row']);
           plan.changes.push({ field: 'tuv_certificate', from: current?.original_expiry_text ?? null, to: expText });
           if (plan.action === 'unchanged') plan.action = 'update';
+          if (current && current.verification_status === 'verified_by_reviewer' && current.parsed_expiry_date !== parsedExp.date) {
+            hold(`The current certificate of NP# ${np} was verified by a reviewer (${current.parsed_expiry_date ?? '—'}); the file says "${expText ?? ''}"`);
+            return;
+          }
+          if (current && current.parsed_expiry_date && parsedExp.date && parsedExp.date < current.parsed_expiry_date && current.source_file !== a.fileName) {
+            hold(`The file's expiry ${parsedExp.date} is OLDER than the recorded ${current.parsed_expiry_date} for NP# ${np}`);
+            return;
+          }
         }
+      }
+      if (plan.issues.some((x) => x.code === 'conflict_pending')) {
+        const m = plan.issues.find((x) => x.code === 'conflict_pending')!;
+        plan.issues.splice(plan.issues.indexOf(m), 1);
+        hold(m.message);
       }
       return;
     }
@@ -578,9 +603,9 @@ export function buildPlan(a: PlanArgs): ImportPlan {
     }
   });
 
-  const counts = { total: rows.length, add: 0, update: 0, unchanged: 0, skip: 0, error: 0 };
+  const counts = { total: rows.length, add: 0, update: 0, conflict: 0, unchanged: 0, skip: 0, error: 0 };
   for (const r of rows) counts[r.action]++;
-  return { mode, fileName: a.fileName, sheetName: sheet.name, title, rows, writes: dedupeWrites(writes), counts, duplicateNps, duplicateSl };
+  return { mode, fileName: a.fileName, sheetName: sheet.name, title, rows, writes: dedupeWrites(writes), heldWrites: dedupeWrites(heldWrites), counts, duplicateNps, duplicateSl };
 }
 
 /** Later writes to the same row replace earlier ones (e.g. a cert deactivated then re-written). */
