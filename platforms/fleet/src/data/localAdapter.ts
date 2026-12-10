@@ -1,7 +1,7 @@
 import { VersionConflictError, type DataAdapter, type UploadResult } from './adapter';
 import { TABLE_NAMES, emptyDb, type Db, type EquipmentDocument, type TableMap, type TableName } from './types';
 import { nowIso } from '../lib/id';
-import { buildViews } from '../lib/readiness';
+import { buildViews, computeKpis } from '../lib/readiness';
 import { resolveSettings } from '../lib/settings';
 import { GUARD_EVENT, dataUrlToBlob, hubFileUrl, hubGet, hubPut, hubReady, hubUpload, hubUser } from './hubSync';
 
@@ -255,7 +255,8 @@ export class LocalAdapter implements DataAdapter {
       };
     });
     const now = new Date();
-    await hubPut('ds_equipment', { asof: now.toISOString().slice(0, 10), syncedAt: now.toISOString(), source: 'tuvnajran', rev: this.rev, rows });
+    // kpis: the same numbers as this platform's Executive Fleet Dashboard, so the hub shows them identically
+    await hubPut('ds_equipment', { asof: now.toISOString().slice(0, 10), syncedAt: now.toISOString(), source: 'tuvnajran', rev: this.rev, kpis: computeKpis(views), rows });
   }
 
   /** Live link: every open copy checks the small change marker and reloads when another device saved. */

@@ -53,6 +53,29 @@
   const card = (title, sum, body, cls) => `<section class="panel eqd-card ${cls || ""}"><h3>${title}</h3><p class="eqd-sum">${sum}</p>${body}</section>`;
   const tile = (v, l, c, go) => `<button type="button" class="eqd-k ${c || ""}" ${go ? `data-go="${go}"` : ""}><b class="num">${v}</b><span>${l}</span></button>`;
 
+  /* ---------- اللوحة التنفيذية: نفس مؤشرات «Executive Fleet Dashboard» في منصة المعدات ---------- */
+  function execKpis(rows, ds, link) {
+    let k = ds && ds.kpis;
+    if (!k) { // بيانات أولية أو ملف Excel: تقريب من الصفوف
+      const d = (r) => r.days != null ? r.days : r.lt, av = (r) => String(r.avail || "");
+      k = { total: rows.length, ready: rows.filter((r) => r.ready).length, working: rows.filter((r) => av(r) === "working").length, stopped: rows.filter((r) => /blocked|out_of_service/.test(av(r))).length,
+        maintenance: rows.filter((r) => /maintenance/.test(av(r) + r.op)).length, inspection: rows.filter((r) => /inspection/.test(av(r) + r.op)).length,
+        tuvValid: rows.filter((r) => r.tuvSt === "ok" || r.tuvSt === "ok90" || r.tuvSt === "soon").length, tuvExpired: rows.filter((r) => r.tuvSt === "exp").length,
+        exp30: rows.filter((r) => d(r) != null && d(r) >= 0 && d(r) <= 30).length, exp60: rows.filter((r) => d(r) != null && d(r) > 30 && d(r) <= 60).length, exp90: rows.filter((r) => d(r) != null && d(r) > 60 && d(r) <= 90).length,
+        noRecord: rows.filter((r) => r.tuvSt === "none").length, notVerified: rows.filter((r) => r.tuvExp && !/verified_by|verified$/.test(String(r.ver || ""))).length,
+        recentLocation: rows.filter((r) => /recent|fresh/.test(String(r.loc || ""))).length, staleLocation: rows.filter((r) => /stale/.test(String(r.loc || ""))).length, unknownLocation: rows.filter((r) => !/recent|fresh|stale/.test(String(r.loc || ""))).length,
+        urgent: rows.filter((r) => r.tuvSt === "exp" || r.tuvSt === "none" || r.inspOver).length };
+    }
+    const go = (t) => link("equipment", t), T = (v, l, c, sub, t) => `<button type="button" class="eqd-k ${c}" data-go="${go(t || "overview")}"><b class="num">${v ?? 0}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
+    const iExp = rows.filter((r) => r.li != null && r.li < 0).length, insp = rows.filter((r) => r.inspOver).length;
+    return `<div class="eqd-kpis eqd-exec">
+      ${T(k.total, "إجمالي المعدات", "", "", "docs")}${T(k.ready, "الجاهزة للعمل", "ok", "متاحة + لا موانع", "board")}${T(k.working, "المستخدمة حالياً", "warn", "", "board")}${T(k.stopped, "المتوقفة / غير الجاهزة", "bad", "", "board")}
+      ${T(k.maintenance, "تحت الصيانة", "warn", "", "board")}${T(k.inspection, "تحت الفحص", "warn", "", "board")}${T(k.tuvValid, "TUV سارية (حسب تاريخ المصدر)", "ok", k.notVerified ? "لم يتم التحقق منها مستقلاً" : "", "analysis")}${T(k.tuvExpired, "TUV منتهية", "bad", "", "late")}
+      ${T(k.exp30, "تنتهي خلال 30 يوماً", "bad", "", "late")}${T(k.exp60, "تنتهي خلال 60 يوماً", "warn", "", "analysis")}${T(k.exp90, "تنتهي خلال 90 يوماً", "warn", "", "analysis")}${T(k.noRecord, "دون سجل TUV واضح", "", "", "late")}
+      ${T(k.notVerified, "شهادات لم يتم التحقق منها", "", "", "analysis")}${T(k.recentLocation, "لها موقع حديث", "ok", "", "board")}${T(k.staleLocation, "موقع لم يتحدث منذ فترة", "warn", k.unknownLocation ? "+ " + k.unknownLocation + " بلا موقع مسجل" : "", "board")}${T(k.urgent, "تحتاج إجراء عاجلاً", "bad", "", "late")}
+      ${T(iExp, "استمارة منتهية", "bad", "", "late")}${T(insp, "فحص دوري متأخر", "bad", "", "late")}</div>`;
+  }
+
   /* ---------- الصورة العامة ---------- */
   function overview(rows, ds, link) {
     const N = rows.length;
@@ -69,7 +92,7 @@
     const unkNote = unk ? `<p class="hint" style="margin:-6px 0 12px">${unk} من ${N} معدة حالتها التشغيلية غير مسجلة في منصة المعدات، فلا تُحتسب جاهزة للعمل حتى تُسجل حالتها.</p>` : "";
     const head = `<div class="eqd-head"><div><b>موقف المعدات اليوم</b><p>${N} معدة · جاهزية ${pct(ready, N)}% · ${tExp + iExp} ورقة منتهية · ${insp} فحص متأخر</p></div><span class="hint">آخر بيانات ${U.dmy(ds.asof)}${ds.syncedAt ? " · مزامنة " + esc(new Date(ds.syncedAt).toLocaleString("ar-SA-u-nu-latn")) : ""}</span></div>`;
     const kp = `<div class="eqd-kpis">${tile(N, "إجمالي المعدات", "", link("equipment", "docs"))}${tile(ready, "جاهزة للعمل", "ok")}${tile(pct(ready, N) + "%", "نسبة الجاهزية", pct(ready, N) >= 80 ? "ok" : pct(ready, N) >= 55 ? "warn" : "bad")}${tile(tExp, "TUV منتهية", "bad", link("equipment", "late"))}${tile(tSoon, "TUV خلال 30 يوماً", "warn")}${tile(tNone, "بلا شهادة TUV", "bad")}${tile(iExp, "استمارة منتهية", "bad", link("equipment", "late"))}${tile(insp, "فحص دوري متأخر", "bad", link("equipment", "late"))}${tile(oos, "خارج الخدمة", "bad")}</div>`;
-    return seedNote + head + kp + unkNote + `<div class="eqd-grid">
+    return seedNote + head + `<h3 class="eqd-h">اللوحة التنفيذية للمعدات <small>نفس أرقام منصة المعدات</small></h3>` + execKpis(rows, ds, link) + unkNote + `<div class="eqd-grid">
       ${card("حالة شهادات TUV", `${pct(N - tExp - tNone, N)}% من المعدات بشهادة سارية؛ ${tExp} منتهية و${tNone} بلا سجل${tSoon ? " و" + tSoon + " تنتهي خلال 30 يوماً" : ""}.`, bars(tuvItems))}
       ${card("المعدات حسب النوع", top ? `أكثر الأنواع «${esc(top.l)}» بعدد ${top.v} من ${N} (${pct(top.v, N)}%).` : "—", donut(types, "معدة"))}
       ${card("الحالة التشغيلية", ops.length ? `${ops.map((o) => `${esc(o.l)} ${o.v}`).join(" · ")}.` : "—", donut(ops.map((o) => ({ ...o, c: /خارج|محجوب/.test(o.l) ? "#C62B22" : /فحص|انتظار|صيانة/.test(o.l) ? "#F37021" : /تعمل/.test(o.l) ? "#0E8A5F" : undefined })), "حالة"))}
@@ -201,7 +224,7 @@
     const ops = count(rows, (r) => r.opT).map((o) => ({ ...o, c: /خارج|محجوب/.test(o.l) ? "#C62B22" : /فحص|انتظار|صيانة/.test(o.l) ? "#F37021" : /تعمل/.test(o.l) ? "#0E8A5F" : undefined }));
     const when = ds.source === "tuvnajran" && ds.syncedAt ? "آخر تحديث من منصة المعدات " + new Date(ds.syncedAt).toLocaleString("ar-SA-u-nu-latn") : ds.seed ? "بيانات أولية حتى أول فتح لمنصة المعدات" : "آخر بيانات " + U.dmy(ds.asof);
     return `<p class="eqd-sum" style="margin-top:0">${N} معدة · جاهزية ${pct(ready, N)}% · ${tExp + iExp} ورقة منتهية · ${insp} فحص متأخر · ${esc(when)}</p>
-      <div class="eqd-kpis">${tile(N, "إجمالي المعدات", "", go("docs"))}${tile(ready, "جاهزة للعمل", "ok", go("overview"))}${tile(pct(ready, N) + "%", "نسبة الجاهزية", pct(ready, N) >= 80 ? "ok" : pct(ready, N) >= 55 ? "warn" : "bad", go("analysis"))}${tile(tExp, "TUV منتهية", "bad", go("late"))}${tile(tNone, "بلا شهادة TUV", "bad", go("late"))}${tile(iExp, "استمارة منتهية", "bad", go("late"))}${tile(insp, "فحص دوري متأخر", "bad", go("late"))}${tile(oos, "خارج الخدمة", "bad", go("overview"))}</div>
+      ${execKpis(rows, ds, link)}
       <div class="eqd-grid two" style="margin-top:0">${card("حالة شهادات TUV", `${pct(N - tExp - tNone, N)}% بشهادة سارية.`, bars(tuvItems))}${card("الحالة التشغيلية", ops.map((o) => `${esc(o.l)} ${o.v}`).join(" · ") + ".", donut(ops, "حالة"))}</div>`;
   }
 
