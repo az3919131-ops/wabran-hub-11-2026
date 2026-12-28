@@ -9,7 +9,7 @@
   "use strict";
   const { U } = HUB, esc = U.esc;
   const ORIGIN = "https://tuvnajran.netlify.app";
-  const SYNC_URL = ORIGIN + "/?login=admin&hubsync=1";
+  const SYNC_URL = ORIGIN + "/?hubsync=1";
   const OP = { unknown: "غير مسجلة", working: "تعمل", standby: "احتياط", under_inspection: "تحت الفحص", awaiting_tuv: "بانتظار TUV", awaiting_documents: "بانتظار المستندات", out_of_service: "خارج الخدمة", maintenance: "صيانة", idle: "متوقفة" };
   const AV = { ready: "جاهزة", inspection: "تحت الفحص", maintenance: "صيانة", out_of_service: "خارج الخدمة", unknown: "غير معروفة", available: "متاحة", working: "تعمل", unavailable: "غير متاحة", blocked: "محجوبة", attention: "تحتاج متابعة", clear: "لا موانع" };
   const TS = { valid: "سارية", expiring_soon: "تنتهي قريباً", expired: "منتهية", no_record: "بلا سجل", no_certificate: "بلا شهادة", unverified: "غير متحقق" };

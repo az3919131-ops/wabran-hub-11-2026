@@ -1,14 +1,16 @@
 // Drives the built app in Chromium: logs in (local mode), visits every route, records console errors + screenshots.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { signInAs } = require('./hub-session.cjs');
 const BASE = process.env.BASE || 'http://127.0.0.1:4173';
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
+  await signInAs(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|fonts\.g|Failed to load resource|ERR_/.test(m.text())) errors.push(m.text().slice(0, 300)); });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message.slice(0, 300)));
-  await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.waitForSelector('text=Executive Fleet Dashboard', { timeout: 15000 });
   const routes = ['/', '/equipment', '/equipment/new', '/locations', '/drivers', '/operators', '/tuv', '/inspections', '/maintenance', '/ready', '/stopped', '/needs-inspection', '/expired', '/assignments', '/daily', '/whatsapp', '/import', '/sharepoint', '/alerts', '/reports', '/audit', '/users', '/settings'];
   const out = [];

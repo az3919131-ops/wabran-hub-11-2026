@@ -1,5 +1,6 @@
 // Responsive check: every route at 1440 / 768 / 390 / 320 — no horizontal page scroll, content visible, menu reachable on small screens.
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { signInAs } = require('./hub-session.cjs');
 const BASE = process.env.BASE || 'http://127.0.0.1:4173';
 const SIZES = [[1440, 900], [768, 1024], [390, 844], [320, 640]];
 const ROUTES = ['/', '/equipment', '/equipment/new', '/locations', '/drivers', '/tuv', '/inspections', '/maintenance', '/assignments', '/daily', '/whatsapp', '/import', '/sharepoint', '/alerts', '/reports', '/audit', '/users', '/settings'];
@@ -8,10 +9,9 @@ const ROUTES = ['/', '/equipment', '/equipment/new', '/locations', '/drivers', '
   let bad = 0;
   for (const [w, h] of SIZES) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-    // the hub single-sign-on gate is exercised on the deployed site; local runs use the built-in local login
-  await ctx.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await signInAs(ctx);
   const page = await ctx.newPage();
-    await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
+    await page.goto(BASE + '/', { waitUntil: 'networkidle' });
     await page.waitForSelector('h1');
     const problems = [];
     for (const r of ROUTES) {

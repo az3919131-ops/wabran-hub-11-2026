@@ -67,6 +67,29 @@ export async function getResets(): Promise<Record<string, { uid: string; exp: nu
 export async function saveResets(r: Record<string, { uid: string; exp: number }>) { await store().setJSON("resets", r); }
 
 export const normEmail = (e: unknown) => String(e || "").trim().toLowerCase();
+
+/*
+  بريد المالك: متغير البيئة OWNER_EMAILS (مفصول بفواصل) — الأول هو البريد الأساسي والباقي أسماء دخول بديلة لنفس الحساب.
+  رسائل استرجاع كلمة مرور المالك تُرسل للبريد الأساسي فقط، حتى لو كُتب بريد بديل في الشاشة.
+*/
+export const ownerEmails = () => String(Netlify.env.get("OWNER_EMAILS") || "").split(",").map(normEmail).filter(Boolean);
+
+/** الحساب المقابل للبريد المكتوب: مطابقة تامة أولاً، ثم حساب المالك إن كان البريد أحد عناوينه. */
+export function findAccount(users: User[], typed: unknown): User | undefined {
+  const email = normEmail(typed), exact = users.find((u) => u.email === email);
+  if (exact) return exact;
+  const owner = ownerEmails();
+  if (!owner.includes(email)) return undefined;
+  const admins = users.filter((u) => u.active && u.role === "admin");
+  // حساب المدير المسجل بأحد عناوين المالك، وإلا فالمدير الوحيد في المنصة (ولا تخمين عند وجود أكثر من مدير)
+  return admins.find((u) => owner.includes(u.email)) || (admins.length === 1 ? admins[0] : undefined);
+}
+/** عنوان إرسال رابط الاسترجاع: بريد الحساب، أو البريد الأساسي للمالك إن كان الحساب حسابه. */
+export function resetRecipient(u: User, typed: unknown): string {
+  const owner = ownerEmails();
+  return owner.length && (owner.includes(u.email) || owner.includes(normEmail(typed))) ? owner[0] : u.email;
+}
+export const mailConfigured = () => !!Netlify.env.get("RESEND_API_KEY");
 export function hashPassword(pw: string, salt = crypto.randomBytes(16).toString("hex")) {
   const hash = crypto.scryptSync(pw, salt, 64).toString("hex");
   return { salt, hash };

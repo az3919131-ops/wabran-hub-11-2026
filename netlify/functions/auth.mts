@@ -1,6 +1,6 @@
 import type { Config } from "@netlify/functions";
 import crypto from "node:crypto";
-import { getUsers, saveUsers, getResets, saveResets, normEmail, hashPassword, checkPassword, signToken, currentUser, publicUser, json, cors, cleanPerms, sendMail, ROLES, PLATFORMS, LEVELS, CAPS } from "../lib/auth.mts";
+import { getUsers, saveUsers, getResets, saveResets, normEmail, hashPassword, checkPassword, signToken, currentUser, publicUser, json, cors, cleanPerms, sendMail, findAccount, resetRecipient, mailConfigured, ROLES, PLATFORMS, LEVELS, CAPS } from "../lib/auth.mts";
 import { woLink, woUnlink, woLinked } from "../lib/wo-link.mts";
 
 // الدخول الموحد لمنصة الوبران: /api/auth/login | me | forgot | reset | password | bootstrap | meta
@@ -22,7 +22,7 @@ export default async (req: Request, context: any) => {
   if (action === "login" && req.method === "POST") {
     const ip = context?.ip || "x", f = fails.get(ip);
     if (f && f.n >= 8 && Date.now() - f.t < 15 * 60e3) return json(req, { error: "محاولات كثيرة. حاول بعد 15 دقيقة." }, 429);
-    const users = await getUsers(), u = users.find((x) => x.email === normEmail(body.email));
+    const users = await getUsers(), u = findAccount(users, body.email);
     if (!u || !u.active || !checkPassword(u, String(body.password || ""))) {
       fails.set(ip, { n: (f && Date.now() - f.t < 15 * 60e3 ? f.n : 0) + 1, t: Date.now() });
       return json(req, { error: "البريد أو كلمة المرور غير صحيحة" }, 401);
@@ -47,19 +47,26 @@ export default async (req: Request, context: any) => {
   }
 
   if (action === "forgot" && req.method === "POST") {
-    const email = normEmail(body.email), users = await getUsers(), u = users.find((x) => x.email === email && x.active);
+    const noMail = { ok: false, error: "تعذّر إرسال البريد الآن: لم يُضبط مزود البريد للمنصة بعد. تواصل مع مدير النظام." };
+    // يُفحص قبل البحث عن الحساب: لا نقول «أُرسلت» بلا مزود بريد، ولا يكشف الرد وجود الحساب
+    if (!mailConfigured()) return json(req, noMail, 503);
+    const u = findAccount(await getUsers(), body.email);
     // الرد نفسه دائماً حتى لا يُكشف وجود الحساب
     const generic = { ok: true, message: "إن كان البريد مسجلاً فستصله رسالة فيها رابط تعيين كلمة مرور جديدة خلال دقائق." };
-    if (!u) return json(req, generic);
+    if (!u || !u.active) return json(req, generic);
     const tok = crypto.randomBytes(32).toString("hex"), id = crypto.createHash("sha256").update(tok).digest("hex");
     const resets = await getResets(); const now = Date.now();
     for (const k of Object.keys(resets)) if (resets[k].exp < now) delete resets[k];
+    // رسالة واحدة في الدقيقة لكل حساب
+    if (Object.values(resets).some((r) => r.uid === u.id && r.exp > now + 29 * 60e3)) return json(req, generic);
     resets[id] = { uid: u.id, exp: now + 30 * 60e3 }; await saveResets(resets);
     const link = `${HUB}#/reset/${tok}`;
-    const sent = await sendMail(u.email, "استرجاع كلمة المرور — منصة الوبران نجران",
+    const sent = await sendMail(resetRecipient(u, body.email), "استرجاع كلمة المرور — منصة الوبران نجران",
       `<div dir="rtl" style="font-family:Tahoma,Arial">مرحباً ${u.name}،<br><br>طُلب تعيين كلمة مرور جديدة لحسابك في منصة الوبران.<br><a href="${link}">اضغط هنا لتعيين كلمة مرور جديدة</a> (صالح 30 دقيقة).<br><br>إن لم تطلب ذلك فتجاهل هذه الرسالة.<br><br>Project Manager | Eng. Ahmed Zahran</div>`);
-    if (!sent.ok) console.log("password reset mail not sent:", sent.reason);
-    return json(req, sent.ok ? generic : { ok: false, error: "تعذّر إرسال البريد الآن: لم يُضبط مزود البريد للمنصة بعد. تواصل مع مدير النظام." }, sent.ok ? 200 : 503);
+    if (sent.ok) return json(req, generic);
+    console.log("password reset mail not sent:", sent.reason);
+    delete resets[id]; await saveResets(resets); // لم تصل الرسالة: لا يبقى الرابط صالحاً وتُتاح المحاولة فوراً
+    return json(req, { ok: false, error: "تعذّر إرسال البريد الآن. حاول لاحقاً أو تواصل مع مدير النظام." }, 503);
   }
 
   if (action === "reset" && req.method === "POST") {
@@ -71,7 +78,8 @@ export default async (req: Request, context: any) => {
     const users = await getUsers(), u = users.find((x) => x.id === r.uid);
     if (!u) return json(req, { error: "الحساب غير موجود" }, 404);
     Object.assign(u, hashPassword(pw), { updatedAt: new Date().toISOString() });
-    delete resets[id]; await saveUsers(users); await saveResets(resets);
+    for (const k of Object.keys(resets)) if (resets[k].uid === u.id) delete resets[k]; // الرابط لمرة واحدة، وتسقط الروابط الأقدم
+    await saveUsers(users); await saveResets(resets);
     return json(req, { ok: true, token: signToken(u.id), user: publicUser(u) });
   }
 

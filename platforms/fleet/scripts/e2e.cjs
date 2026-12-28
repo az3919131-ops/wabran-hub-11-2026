@@ -1,5 +1,6 @@
 // End-to-end checks in real Chromium against the built app (local mode).
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
+const { signInAs } = require('./hub-session.cjs');
 const path = require('path');
 const BASE = process.env.BASE || 'http://127.0.0.1:4173';
 const results = [];
@@ -8,14 +9,13 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-  // the hub single-sign-on gate is exercised on the deployed site; local runs use the built-in local login
-  await ctx.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await signInAs(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/tile\.openstreetmap|fonts\.g|Failed to load resource|ERR_/.test(m.text())) errors.push(m.text()); });
 
-  await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.waitForSelector('h1:has-text("Executive Fleet Dashboard")');
 
   // KPI values from the 17-row seed

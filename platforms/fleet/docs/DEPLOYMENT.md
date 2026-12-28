@@ -2,11 +2,23 @@
 
 Project Manager Eng. Ahmed Zahran
 
+## Sign-in (hub accounts)
+
+Without Supabase the only way in is a Wabran hub account; the hub functions check the password and every read and write of shared data. There is no passwordless link, training login or built-in password.
+
+Set these on the **hub** site (`wabran-najran-hub` → Environment variables), then redeploy it:
+
+| Variable | Use |
+|---|---|
+| `OWNER_EMAILS` | The owner's addresses, comma-separated. The first is the main one: the owner's reset link is always mailed there. The others also work as sign-in names for the same account. |
+| `RESEND_API_KEY` | Mail provider key. Without it "forgot password" answers that mail is not set up. |
+| `MAIL_FROM` | Sender on a domain verified in Resend. Without it Resend's test sender is used, which only delivers to the Resend account's own address. |
+
 ## 0. What you get at each stage
 
 | Stage | What works | Shared across devices? |
 |---|---|---|
-| **A. Deploy only (no env vars)** | The whole UI in *local mode*: data lives in the browser's IndexedDB, seeded with the 17 rows from `TUV AUSTRIA.xlsx`. Roles on the login screen are for training only. | ❌ No — each browser has its own copy |
+| **A. Deploy only (no env vars)** | The whole UI in *local mode*: data lives in the browser's IndexedDB, seeded with the 17 rows from `TUV AUSTRIA.xlsx`. Sign-in is the Wabran hub account (see above). | ❌ No — each browser has its own copy |
 | **B. + Supabase** (steps 1–4) | Persistent shared PostgreSQL, real login, Row Level Security, file storage, realtime. | ✅ |
 | **C. + Netlify Functions secrets** | Scheduled e-mail reminders/reports, test e-mail, retry queue, WhatsApp webhook/sending, SharePoint sync. | ✅ |
 
@@ -50,6 +62,7 @@ npm test               # 105 unit/integration tests (incl. real PostgreSQL via P
 npm run build && npm run preview
 npm run test:e2e       # Playwright checks against the preview server (port 4173)
 npm run test:responsive
+npm run test:signin    # sign-in, forgot password and refusal of passwordless entry
 npm run seed:build     # regenerate seed.sql + local seed from data/TUV AUSTRIA.xlsx
 ```
 

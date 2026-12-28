@@ -8,7 +8,7 @@
  */
 export const HUB = 'https://wabran-najran-hub.netlify.app';
 
-interface HubUser {
+export interface HubUser {
   email: string;
   name?: string;
   role?: string;
@@ -19,6 +19,7 @@ interface WabranAuthApi {
   user: HubUser | null;
   level?: string;
   headers(): Record<string, string>;
+  logout?(): void;
 }
 declare global {
   interface Window {
