@@ -4,6 +4,7 @@
     "linked"  منصة خارجية تُعرض داخل تبويب، مع ملخص يدوي (snapshot) تُدخل أرقامه وتُحفظ في القاعدة المشتركة.
     "native"  منصة مبنية داخل البوابة وتحلل بياناتها مباشرة (الرخص، بطاقات السلامة).
   fields: مؤشرات الملخص. better: "up" الأعلى أفضل، "down" الأقل أفضل.
+  unavailable: نص يظهر بدل المنصة الأصلية عندما يكون موقعها متوقفاً (مع url فارغ).
   health(s): يحسب حالة المنصة من آخر قراءة: {level:"ok"|"warn"|"bad", text}
 */
 (function () {
@@ -88,7 +89,10 @@
       icon: "M5 12h9M10 7l5 5-5 5M19 5v14",
       purpose: "الأوامر المسندة والمنجزة وغير المسندة",
       kind: "linked",
-      url: "https://work-orders-control-center.netlify.app/",
+      // موقع المنصة (work-orders-control-center) محذوف من Netlify. لإعادتها: ضع رابطها في url واحذف unavailable،
+      // ثم أضف نطاقها إلى SSO في views.js وORIGINS في netlify/lib/auth.mts (التفاصيل في platforms/work-orders/README.md).
+      url: "",
+      unavailable: "موقع المنصة الأصلية متوقف حالياً، لذلك أُزيل رابطها حتى تُنشر من جديد. التحليل والتقارير هنا تعمل من آخر بيانات محفوظة في البوابة.",
       fields: [
         { key: "assigned", label: "أوامر مسندة", better: "up" },
         { key: "inprog", label: "قيد التنفيذ", better: "up" },

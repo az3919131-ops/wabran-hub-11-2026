@@ -274,31 +274,34 @@
     : `<span class="open-btns"><a class="btn pri" href="#/go/${p.id}">فتح المنصة كاملة</a><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">فتح مستقل</a></span>`;
   const OWN_MSG = (p) => `<div class="panel empty own-store"><h3>${esc(p.name)} تُفتح في تبويب مستقل</h3><p>${p.id === "equipment" ? "بيانات المعدات (المعدات والشهادات والفحوصات والسائقون) محفوظة" : "جداولك المحفوظة (المركبات والأفراد والمواقع والأيام السابقة) محفوظة"} في متصفحك على عنوان المنصة نفسها. عند عرضها داخل منصة الوبران يعطيها المتصفح مساحة تخزين منفصلة فارغة، لذلك تُفتح في تبويبها لتظهر بياناتك كاملة${p.id === "equipment" ? " وتتحكم بالمعدات منها. لتحديث التحليل هنا: صدّر قائمة المعدات Excel من المنصة وارفعها في «تحديث البيانات»" : " وتستمر مزامنتها مع منصة الوبران"}.</p><a class="btn pri" href="${esc(p.url)}" target="_blank" rel="noopener">فتح ${esc(p.short)} ببياناتك ↗</a></div>`;
 
+  // منصة موقعها الأصلي متوقف: رسالة بدل رابط أو إطار لا يعمل
+  const OFF_MSG = (p) => `<div class="panel empty"><h3>${esc(p.name)}: المنصة الأصلية غير متاحة حالياً</h3><p>${esc(p.unavailable)}</p><a class="btn pri" href="${link(p.id, "overview")}">عرض التحليل في البوابة</a></div>`;
+
   /* ---------- عرض المنصة كاملة داخل إطار الوبران: شريط علوي ثابت فيه الرجوع والتنقل ---------- */
   function goPage(p) {
     document.body.classList.add("go-mode");
-    const others = REGISTRY.filter((x) => x.url);
+    const others = REGISTRY.filter((x) => x.url || x.id === p.id);
     document.getElementById("goBar") && document.getElementById("goBar").remove();
     const bar = document.createElement("div");
     bar.id = "goBar"; bar.className = "go-bar"; bar.setAttribute("dir", "rtl");
     bar.innerHTML = `<a class="go-home" href="#/">→ الصفحة الرئيسية</a><b>منصة الوبران · نجران</b><span class="go-sep"></span>
       <a class="go-link" href="${link(p.id)}">تحليل ${esc(p.short)} في المنصة</a>
       <select id="goSel" aria-label="التنقل بين المنصات">${others.map((x) => `<option value="${x.id}" ${x.id === p.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-      <a class="go-link" href="${esc(p.url)}" target="_blank" rel="noopener">فتح مستقل ↗</a>`;
+      ${p.url ? `<a class="go-link" href="${esc(p.url)}" target="_blank" rel="noopener">فتح مستقل ↗</a>` : ""}`;
     document.body.appendChild(bar);
-    view.innerHTML = p.ownStorage ? `<div style="margin-top:70px">${OWN_MSG(p)}</div>` : p.noFrame
+    view.innerHTML = p.unavailable ? `<div style="margin-top:70px">${OFF_MSG(p)}</div>` : p.ownStorage ? `<div style="margin-top:70px">${OWN_MSG(p)}</div>` : p.noFrame
       ? `<div class="panel empty" style="margin-top:70px"><h3>${esc(p.name)} لا تسمح بالعرض داخل منصة أخرى</h3><p>المنصة الأصلية مضبوطة لمنع العرض داخل المواقع الأخرى، فتُفتح في تبويب مستقل. ارجع للرئيسية من هذا الشريط أو من زر الرجوع في المتصفح.</p><a class="btn pri" href="${esc(p.url)}" target="_blank" rel="noopener">فتح ${esc(p.short)} في تبويب جديد</a></div>`
       : `<iframe class="go-frame" src="${esc(p.url)}" title="${esc(p.name)}" referrerpolicy="no-referrer"></iframe>`;
   }
 
   function appShell(p, tabs, tab, body) {
     return `<div class="app-head nj-band">${window.NJ ? NJ.scene("band") : ""}<div>${BACK}<h1>${esc(p.name)}</h1><p>${esc(p.purpose)}</p></div>
-      ${p.url ? openBtns(p) : ""}</div>
+      ${p.unavailable ? `<span class="open-btns"><span class="pill p-warn">المنصة الأصلية غير متاحة حالياً</span></span>` : p.url ? openBtns(p) : ""}</div>
       <div class="tabs" role="tablist">${tabs.map((t) => `<button role="tab" type="button" data-go="${link(p.id, t[0])}" aria-selected="${t[0] === tab}">${t[1]}${t[2] != null ? ` <span class="count num">${t[2]}</span>` : ""}</button>`).join("")}</div>
       <div role="tabpanel">${body}</div>`;
   }
   // المنصات المستقلة المرتبطة بالدخول الموحد (داخل أي إطار في البوابة) تطلب رمز الدخول، فيُرسل لنطاقها فقط
-  const SSO = new Set(["https://tuvnajran.netlify.app", "https://najran-safety-cards.netlify.app", "https://najran-dispatch-board.netlify.app", "https://wabran-licenses-platform.netlify.app", "https://najran-wabran-dor-dashboard.netlify.app", "https://work-orders-control-center.netlify.app"]);
+  const SSO = new Set(["https://tuvnajran.netlify.app", "https://najran-safety-cards.netlify.app", "https://najran-dispatch-board.netlify.app", "https://wabran-licenses-platform.netlify.app", "https://najran-wabran-dor-dashboard.netlify.app"]);
   window.addEventListener("message", (e) => {
     if (!SSO.has(e.origin) || !e.data || e.data.type !== "wabran-ready" || !e.source || !HUB.Auth.token) return;
     const fromFrame = [...document.querySelectorAll("iframe")].some((f) => f.contentWindow === e.source);
@@ -574,7 +577,6 @@
   ];
   const WO_ST = ["تم تسليم المقاول ولم يتم الاستلام", "تم الاستلام من المقاول ولم تصدر شهادة الانجاز", "صدرت شهادة الانجاز ولم تعتمد", "معتمد ولم تأكد من المقاول", "مؤكد ولم تدخل مستخلص", "دخلت مستخلص ولم تصرف", "منتهي"];
   const WO_PAY = ["تم الصرف", "لم تصرف"];
-  const WO_IMPORT = "https://work-orders-control-center.netlify.app/import";
   const woNorm = (t) => String(t ?? "").replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/\s+/g, " ").trim();
   const WO_HEAD = new Map(); WOF.forEach(([k, l, , al]) => [l, ...al].forEach((x) => WO_HEAD.set(woNorm(x), k)));
   function woVal(type, v) {
@@ -610,7 +612,7 @@
     const dup = [...keys.values()].filter((n) => n > 1).length;
     const show = ["wo_number", "contract_number", "work_type_code", "work_type_name", "contractor_name", "office_name", "approved_value", "delivered_date", "wo_status", "payment_status"];
     return `<section class="section panel"><h3>إضافة أوامر عمل لمنصة الإسناد</h3>
-      <p class="hint">أرفق ملف Excel أو CSV أو PDF أو صورة، أو الصق الجدول/النص. تُستخرج أوامر العمل وتراجعها هنا، ثم يُنزَّل ملف استيراد بنفس أعمدة المنصة فتستورده من «مركز الاستيراد» فيها (إضافة أو تحديث). المفتاح: رقم أمر العمل + رقم العقد + رمز النوع.</p>
+      <p class="hint">أرفق ملف Excel أو CSV أو PDF أو صورة، أو الصق الجدول/النص. تُستخرج أوامر العمل وتراجعها هنا، ثم تستوردها مباشرة إلى قاعدة بيانات المنصة، أو تنزّلها ملف Excel بنفس أعمدتها. موقع المنصة نفسه متوقف حالياً. المفتاح: رقم أمر العمل + رقم العقد + رمز النوع.</p>
       <div class="wo-in">
         <label class="wo-drop" for="woFile"><b>اختر ملفاً</b><span>Excel · CSV · PDF · صورة (حتى 4 ميجابايت)</span><input id="woFile" type="file" accept=".xlsx,.xlsm,.xls,.csv,.pdf,image/png,image/jpeg,image/webp" multiple></label>
         <div class="wo-paste"><textarea id="woPaste" rows="5" placeholder="أو الصق هنا جدولاً منسوخاً من Excel (مع صف العناوين) أو نص رسالة/مستند فيه أوامر عمل"></textarea>
@@ -706,7 +708,7 @@
       }
       await call(`/rest/v1/import_batches?id=eq.${batch.id}`, "PATCH", { status: rejected + dups ? "completed_with_errors" : "completed", inserted: sum.inserted, updated: sum.updated, unchanged: sum.unchanged, skipped: sum.skipped, rejected, duplicates_in_file: dups, needs_review: 0, summary: { sent: rows.length, source: "wabran-hub" }, finished_at: new Date().toISOString() });
       ui.woRows = all.filter((r) => !rows.includes(r));
-      woSetMsg(`اكتمل الاستيراد: ${U.fmt(sum.inserted)} إضافة، ${U.fmt(sum.updated)} تحديث، ${U.fmt(sum.unchanged)} بلا تغيير، ${U.fmt(sum.skipped)} متجاوز${rejected ? `، ${rejected} ناقص بقي للمراجعة` : ""}${dups ? `، ${dups} مكرر` : ""}. يظهر في سجل الاستيراد بالمنصة.`);
+      woSetMsg(`اكتمل الاستيراد: ${U.fmt(sum.inserted)} إضافة، ${U.fmt(sum.updated)} تحديث، ${U.fmt(sum.unchanged)} بلا تغيير، ${U.fmt(sum.skipped)} متجاوز${rejected ? `، ${rejected} ناقص بقي للمراجعة` : ""}${dups ? `، ${dups} مكرر` : ""}. حُفظت في قاعدة بيانات المنصة.`);
       render();
     } catch (e) { woSetMsg("تعذّر الاستيراد: " + e.message); }
   }
@@ -717,7 +719,7 @@
     const ws = XLSX.utils.aoa_to_sheet(aoa); ws["!cols"] = WOF.map(() => ({ wch: 18 }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "أوامر العمل");
     XLSX.writeFile(wb, `work-orders-import-${U.iso(U.today())}.xlsx`);
-    woSetMsg(`نُزّل ملف بـ ${rows.length} صف. افتح «مركز الاستيراد» في المنصة وارفعه (إضافة الجديد أو تحديث الموجود).`);
+    woSetMsg(`نُزّل ملف بـ ${rows.length} صف. موقع المنصة متوقف حالياً، فاحتفظ بالملف أو استخدم «استيراد مباشرة للمنصة».`);
   }
   document.addEventListener("change", (e) => {
     if (e.target.id === "woFile" && e.target.files.length) { const fs = [...e.target.files]; e.target.value = ""; woFiles(fs); }
@@ -767,7 +769,7 @@
     if (eqDocs && S.eqDocs === undefined) { S.eqDocs = null; Store.get("equipdocs").then((v) => { S.eqDocs = v || { items: {} }; if (parse().app === "equipment") render(); }); }
     const eqRows = eqDocs && ds && window.EqDash ? EqDash.rowsOf(ds, S.eqDocs) : null;
     const eqLateN = eqRows ? eqRows.filter((r) => r.inspOver || (r.li != null && r.li < 0) || r.tuvSt === "exp" || r.tuvSt === "none").length : null;
-    const tabs = eqDocs ? [["overview", "الصورة العامة"], ["board", canEditP(p.id) ? "التحكم بالمعدات والتعديل" : "المنصة كاملة"], ["analysis", "التحليل"], ["late", "المتأخرة", eqLateN], ["docs", "التقارير والتصدير", eqRows ? eqRows.length : null]].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []) : (woAddOk ? [["woadd", "إضافة أوامر عمل"]] : []).concat([["overview", "الصورة العامة"], ["analysis", "التحليل"]]).concat(p.id === "schedule" ? [] : [["late", "المتأخرة", A ? A.W(A.late) : null]]).concat([ ["all", "التقارير والتصدير", A ? A.W(A.rows) : null], ].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat([["board", "المنصة الأصلية"]]));
+    const tabs = eqDocs ? [["overview", "الصورة العامة"], ["board", canEditP(p.id) ? "التحكم بالمعدات والتعديل" : "المنصة كاملة"], ["analysis", "التحليل"], ["late", "المتأخرة", eqLateN], ["docs", "التقارير والتصدير", eqRows ? eqRows.length : null]].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []) : (woAddOk ? [["woadd", "إضافة أوامر عمل"]] : []).concat([["overview", "الصورة العامة"], ["analysis", "التحليل"]]).concat(p.id === "schedule" ? [] : [["late", "المتأخرة", A ? A.W(A.late) : null]]).concat([ ["all", "التقارير والتصدير", A ? A.W(A.rows) : null], ].concat(canEditP(p.id) ? [["data", "تحديث البيانات"]] : []).concat(p.unavailable ? [] : [["board", "المنصة الأصلية"]]));
     let body = "";
     const needData = `<div class="panel empty"><h3>لم تُرفع بيانات ${esc(p.short)} بعد</h3><p>ارفع ملف Excel أو الصق الجدول من المنصة الأصلية لتظهر هنا اللوحة التحليلية، وتدخل المنصة في تقرير الفرع والمساعد.</p><button class="btn pri" data-go="${link(p.id, "data")}" type="button">تحديث البيانات</button></div>`;
     const stale = A && !ds.seed && U.daysFrom(ds.asof) > 3 ? `<div class="note">آخر بيانات بتاريخ ${U.dmy(ds.asof)} (منذ ${U.days(U.daysFrom(ds.asof))}). ${DS.AUTO[p.id] ? "البوابة تسحب من المنصة الأصلية تلقائياً، والمنصة نفسها لم تُحدّث منذ ذلك التاريخ." : "ارفع آخر نسخة من «تحديث البيانات»."}</div>` : "";
@@ -779,7 +781,7 @@
     else if (eqDocs && tab === "overview") body = stale + `<div class="eqh-cta"><span>التحليل أدناه من منصة المعدات المرتبطة مباشرة. للتعديل والتحكم بالمعدات استخدم المنصة كاملة داخل منصة الوبران.</span><a class="btn pri" href="${link("equipment", "board")}">${canEditP("equipment") ? "التحكم بالمعدات والتعديل" : "عرض المنصة كاملة"}</a><a class="btn" href="${link("equipment", "docs")}">التقارير والتصدير</a></div>` + EqDash.overview(eqRows, ds, link);
     else if (eqDocs && tab === "analysis") body = stale + EqDash.analysis(eqRows);
     else if (eqDocs && tab === "late") body = stale + EqDash.late(eqRows, canExpP(p.id));
-    else if (tab === "board") body = frame(p.url, p.name);
+    else if (tab === "board") body = p.unavailable ? OFF_MSG(p) : frame(p.url, p.name);
     else if (tab === "data") body = dataTab(p, A, ds);
     else if (!A) body = needData;
     else if (tab === "overview" && p.id === "schedule") body = stale + schedMonthly(ds);
@@ -844,7 +846,7 @@
       <div class="panel section"><h3>رفع بيانات ${esc(p.short)} يدوياً</h3><p class="hint">ملف Excel أو CSV مُصدّر من المنصة الأصلية، أو أي جدول يحتوي هذه الأعمدة (يكفي بعضها، والعناوين تُكتشف بالعربي أو الإنجليزي): ${Object.values(s.cols).map((c) => esc(c.label)).join("، ")}.</p>
         <div class="drop"><p style="margin:0 0 10px">اختر الملف</p><input type="file" id="dsFile" data-app="${p.id}" accept=".xlsx,.xls,.csv"></div>
         <details class="section"><summary style="cursor:pointer;font-weight:600">أو الصق الجدول منسوخاً من المنصة الأصلية</summary>
-          <p class="hint" style="margin-top:8px">افتح «المنصة الأصلية»، حدّد الجدول مع صف العناوين، انسخه (Ctrl+C) والصقه هنا.</p>
+          <p class="hint" style="margin-top:8px">${p.unavailable ? "" : "افتح «المنصة الأصلية»، "}حدّد الجدول مع صف العناوين، انسخه (Ctrl+C) والصقه هنا.</p>
           <textarea id="dsPaste" rows="6" style="width:100%" placeholder="الصق هنا"></textarea>
           <div style="margin-top:8px"><button class="btn" type="button" data-dsparse="${p.id}">قراءة الجدول الملصق</button></div></details>
         <div id="dsPend"></div><p class="msg" id="dsMsg" role="status"></p>
@@ -1082,7 +1084,7 @@
         <form class="form" id="cpForm"><label class="f">كلمة المرور الحالية<input type="password" id="cpCur" required dir="ltr" autocomplete="current-password"></label><label class="f">كلمة المرور الجديدة<input type="password" id="cpNew" minlength="6" required dir="ltr" autocomplete="new-password"></label><div><button class="btn pri" type="submit">تغيير كلمة المرور</button></div></form>
         <p class="msg" id="cpMsg" role="status"></p><button class="btn" type="button" data-logout>تسجيل الخروج</button>
         ${(u.access.assign || "none") !== "none" ? `<div class="wo-link"><h4>منصة إسناد أوامر العمل</h4>${u.woLinked
-          ? `<p><span class="pill p-ok">مربوط بحسابك</span> تفتح المنصة داخل البوابة بحسابك (<span class="ltr">${esc(u.email)}</span>) وصلاحياتك فيها، ويعمل الاستيراد المباشر من «إضافة أوامر عمل».</p><button class="btn sm" type="button" data-wolink="off">فك الربط</button>`
+          ? `<p><span class="pill p-ok">مربوط بحسابك</span> يعمل الاستيراد المباشر من «إضافة أوامر عمل» بحسابك (<span class="ltr">${esc(u.email)}</span>) وصلاحياتك في المنصة. موقع المنصة نفسه متوقف حالياً.</p><button class="btn sm" type="button" data-wolink="off">فك الربط</button>`
           : `<p><span class="pill p-none">غير مربوط</span> يُربط تلقائياً عند دخول البوابة إن كانت كلمة مرورك هنا هي نفسها في المنصة. أو اكتب كلمة مرورك في منصة أوامر العمل لنفس البريد:</p><form class="form" id="woLinkForm"><label class="f">كلمة مرور منصة أوامر العمل<input type="password" id="woLinkPw" required dir="ltr" autocomplete="off"></label><button class="btn pri" type="submit">ربط حسابي</button></form>`}<p class="msg" id="woLinkMsg" role="status"></p></div>` : ""}</div>
         <div class="panel"><h3>منصاتي وصلاحياتي</h3><div class="tbl"><table><thead><tr><th>المنصة</th><th>الصلاحية</th></tr></thead><tbody>${REGISTRY_ALL.map((p) => `<tr><td>${esc(p.name)}</td><td>${AUTHUI.LV[lvl(p.id)]}</td></tr>`).join("")}</tbody></table></div>
         <p class="hint" style="margin-top:10px">صلاحيات عامة: ${u.caps.map((c) => AUTHUI.CAPL[c]).join("، ") || "لا يوجد"}</p>

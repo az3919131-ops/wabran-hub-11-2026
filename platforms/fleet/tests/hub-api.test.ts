@@ -180,3 +180,11 @@ describe('hub /api/files fleet scope', () => {
     expect(r.status).toBe(403);
   });
 });
+
+describe('hub CORS allowlist', () => {
+  const origin = (o: string) => data(new Request(ORIGIN + '/api/data?key=fleet_db', { method: 'OPTIONS', headers: { origin: o } })).then((r) => r.headers.get('access-control-allow-origin'));
+  it('allows a live platform and refuses the deleted work orders site', async () => {
+    expect(await origin('https://tuvnajran.netlify.app')).toBe('https://tuvnajran.netlify.app');
+    expect(await origin('https://work-orders-control-center.netlify.app')).toBeNull();
+  });
+});
