@@ -12,7 +12,8 @@
     "test": "vitest run",
     "seed:build": "tsx scripts/build-seed.ts",
     "test:responsive": "node scripts/responsive-check.cjs",
-    "test:e2e": "node scripts/e2e.cjs"
+    "test:e2e": "node scripts/e2e.cjs",
+    "test:signin": "node scripts/signin-check.cjs"
   },
   "dependencies": {
     "@e965/xlsx": "^0.20.3",

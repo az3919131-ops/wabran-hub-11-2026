@@ -39,7 +39,7 @@ export default function UsersPage() {
   return (
     <div>
       <PageTitle title={tr('المستخدمون والصلاحيات', 'Users & Permissions')} subtitle={tr('الصلاحيات تُفرض في قاعدة البيانات (Row Level Security) وليس في الواجهة فقط', 'Permissions are enforced in the database (Row Level Security), not just in the UI')} />
-      {mode === 'local' && <Notice tone="yellow" className="mb-4" title={tr('وضع محلي', 'Local mode')}>{tr('الأدوار هنا للتدريب فقط (تُختار من شاشة الدخول). المستخدمون الحقيقيون يُدارون عبر Supabase Auth بعد ربطه.', 'Roles here are for training only (chosen at login). Real users are managed through Supabase Auth once connected.')}</Notice>}
+      {mode === 'local' && <Notice tone="yellow" className="mb-4" title={tr('وضع محلي', 'Local mode')}>{tr('الدخول والصلاحيات تُدار من «المستخدمون» في منصة الوبران، والدور هنا يتبع صلاحية الحساب على منصة المعدات.', 'Accounts and permissions are managed under Users in the Wabran hub; the role here follows the account’s equipment permission.')}</Notice>}
       {mode === 'supabase' && (
         <Card className="mb-4">
           <CardHeader title={tr('المستخدمون', 'Users')} subtitle={tr('أنشئ المستخدم من Supabase ← Authentication ← Add user؛ يظهر هنا بدور «مشاهد» ثم يرقّيه المدير.', 'Create the user in Supabase → Authentication → Add user; they appear here as "Viewer" and an admin promotes them.')} />

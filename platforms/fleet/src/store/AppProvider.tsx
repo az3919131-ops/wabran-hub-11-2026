@@ -4,12 +4,12 @@ import { LocalAdapter } from '../data/localAdapter';
 import { hubReady, hubUser } from '../data/hubSync';
 import { resolveFleetRole } from '../lib/guard';
 import { SupabaseAdapter, getSupabase, supabaseConfigured } from '../data/supabaseAdapter';
-import { ROLES, emptyDb, type Db, type EquipmentDocument, type OperationalStatus, type PendingApproval, type Role, type TableMap, type TableName } from '../data/types';
+import { emptyDb, type Db, type EquipmentDocument, type OperationalStatus, type PendingApproval, type Role, type TableMap, type TableName } from '../data/types';
 import { buildAlerts, type Alert } from '../lib/alerts';
 import { uid, nowIso } from '../lib/id';
 import { can as canRole, type Capability } from '../lib/permissions';
 import { OVERRIDE_ROLES, buildViews, computeKpis, evaluateTransition, type EquipmentView, type FleetKpis, type FlagCode } from '../lib/readiness';
-import { LOCAL_ADMIN_EMAIL, LOCAL_ADMIN_NAME, verifyLocalAdmin } from '../lib/localAuth';
+import { clearLegacyEntry, hubAppUser } from '../lib/hubIdentity';
 import { resolveSettings, SETTINGS_KEY, type FleetSettings } from '../lib/settings';
 
 export interface AppUser {
@@ -41,8 +41,6 @@ interface Ctx {
   can: (c: Capability) => boolean;
   signIn: (email: string, password: string) => Promise<string | null>;
   signOut: () => Promise<void>;
-  localLogin: (name: string, role: Role, driverId?: string | null) => void;
-  localAdminLogin: (email: string, password: string) => Promise<boolean>;
   reload: () => Promise<void>;
   save: <T extends TableName>(table: T, row: Partial<TableMap[T]> & { id?: string }, opts?: { source?: string; audit?: string }) => Promise<TableMap[T]>;
   remove: (table: TableName, id: string) => Promise<void>;
@@ -62,8 +60,6 @@ export const useApp = (): Ctx => {
   return c;
 };
 
-const LOCAL_USER_KEY = 'fleet-local-user';
-
 export function AppProvider({ children }: { children: ReactNode }) {
   const adapter = useMemo<DataAdapter>(() => (supabaseConfigured ? new SupabaseAdapter() : new LocalAdapter()), []);
   const mode = adapter.mode;
@@ -81,40 +77,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /* ---------- auth ---------- */
   useEffect(() => {
     if (mode === 'local') {
-      try {
-        // Direct-entry link for local (no shared DB) mode only: /?login=admin  — ignored entirely when Supabase auth is configured.
-        const q = new URLSearchParams(location.search);
-        const want = q.get('login') as Role | null;
-        if (want && (ROLES as readonly string[]).includes(want)) {
-          const u: AppUser = { id: 'local-' + want, email: `${want}@local`, name: q.get('name') || want, role: want, driver_id: null };
-          localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
-          setUser(u);
-          history.replaceState(null, '', location.pathname);
-          setAuthLoading(false);
-          return;
-        }
-        const raw = localStorage.getItem(LOCAL_USER_KEY);
-        if (raw) {
-          setUser(JSON.parse(raw));
-          setAuthLoading(false);
-          return;
-        }
-      } catch {
-        /* ignore */
-      }
-      // Signed in to the Najran hub: same account here, role from the hub permission on «equipment»
+      clearLegacyEntry();
+      // The only way in: a Najran hub account confirmed by the hub server. Role from the hub permission on «equipment».
       void hubReady(0).then((hu) => {
-        if (hu) {
-          const lv = (hu.access && hu.access.equipment) || 'none';
-          const role: Role = hu.role === 'admin' ? 'admin' : lv === 'edit' ? 'fleet_supervisor' : 'viewer';
-          const u: AppUser = { id: 'hub-' + hu.email, email: hu.email, name: hu.name || hu.email, role, driver_id: null };
-          try {
-            localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
-          } catch {
-            /* ignore */
-          }
-          setUser(u);
-        }
+        setUser(hu ? hubAppUser(hu) : null);
         setAuthLoading(false);
       });
       return;
@@ -144,38 +110,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (mode === 'supabase') await getSupabase().auth.signOut();
-    else {
-      try {
-        localStorage.removeItem(LOCAL_USER_KEY);
-      } catch {
-        /* ignore */
-      }
-    }
+    else window.WabranAuth?.logout?.(); // drops the hub token and reloads into the sign-in screen
     setUser(null);
     setDb(emptyDb());
   }, [mode]);
-
-  const localAdminLogin = useCallback(async (email: string, password: string) => {
-    if (!(await verifyLocalAdmin(email, password))) return false;
-    const u: AppUser = { id: 'local-admin', email: LOCAL_ADMIN_EMAIL, name: LOCAL_ADMIN_NAME, role: 'admin', driver_id: null };
-    try {
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
-    } catch {
-      /* ignore */
-    }
-    setUser(u);
-    return true;
-  }, []);
-
-  const localLogin = useCallback((name: string, role: Role, driverId?: string | null) => {
-    const u: AppUser = { id: 'local-' + role, email: `${role}@local`, name, role, driver_id: driverId ?? null };
-    try {
-      localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(u));
-    } catch {
-      /* ignore */
-    }
-    setUser(u);
-  }, []);
 
   /* ---------- data ---------- */
   const reload = useCallback(async () => {
@@ -378,8 +316,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     can: (c) => canRole(user?.role, c),
     signIn,
     signOut,
-    localLogin,
-    localAdminLogin,
     reload,
     save,
     remove,

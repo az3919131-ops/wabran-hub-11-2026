@@ -3,6 +3,7 @@
 // persistence after reload, presentation + PowerPoint, Safety Hold leaving the ready list, consent withdrawal, mobile RTL.
 const { chromium } = require('playwright');
 const fs = require('fs');
+const { signInAs, linkDriverAccount, DRIVER } = require('./hub-session.cjs');
 const path = require('path');
 const BASE = process.env.BASE || 'http://127.0.0.1:4173';
 const OUT = process.env.OUT || path.join(__dirname, '..', 'test-results', 'docs');
@@ -13,7 +14,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ar-SA', timezoneId: 'Asia/Riyadh', acceptDownloads: true });
-  await ctx.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await signInAs(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -30,7 +31,7 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   await mk.pdf({ path: pdf, format: 'A4' });
   await mk.close();
 
-  await page.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.goto(BASE + '/equipment', { waitUntil: 'networkidle' });
 
   // desktop: table, not cards
@@ -162,7 +163,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
   await page.waitForTimeout(600);
 
   // consent: driver «معداتي» — share once, then withdraw → no more sharing
-  await page.goto(BASE + '/?login=driver', { waitUntil: 'networkidle' });
+  await linkDriverAccount(page);
+  await signInAs(ctx, DRIVER);
+  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
   await page.goto(BASE + '/my-equipment', { waitUntil: 'networkidle' });
   const sel = page.locator('main select').first();
   if (await sel.count()) await sel.selectOption({ label: 'سائق اختبار' });
@@ -182,9 +185,9 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 
   // mobile: cards, RTL, no horizontal overflow
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ar-SA', timezoneId: 'Asia/Riyadh' });
-  await m.route('**/wabran-nav.js', (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await signInAs(m);
   const mp = await m.newPage();
-  await mp.goto(BASE + '/?login=admin', { waitUntil: 'networkidle' });
+  await mp.goto(BASE + '/', { waitUntil: 'networkidle' });
   await mp.goto(BASE + '/equipment', { waitUntil: 'networkidle' });
   ok('mobile shows cards, not the table', await mp.locator('[data-view="cards"]').isVisible() && !(await mp.locator('[data-view="table"]').isVisible()));
   ok('mobile is RTL', (await mp.evaluate(() => document.documentElement.dir)) === 'rtl');
